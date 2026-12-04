@@ -678,10 +678,17 @@ class App:
         for i, (fk, _l, _r) in enumerate(FORMATS):
             r.bind(str(i + 1), k(lambda fk=fk: self.set_format(fk)))
         r.bind("<Escape>", k(lambda: self.set_format("none")))
-        r.bind("<Control-o>", k(self.open_dialog))
-        r.bind("<Control-e>", k(self.compress_dialog))
-        r.bind("<Control-s>", k(lambda: self.save(False)))
-        r.bind("<Control-S>", k(lambda: self.save(True)))
+        # Verr. Maj donne aussi des majuscules : seule la touche Maj décide de « Remplacer l'original »
+        for key in "oO":
+            r.bind(f"<Control-{key}>", k(self.open_dialog))
+        for key in "eE":
+            r.bind(f"<Control-{key}>", k(self.compress_dialog))
+
+        def save_key(e):
+            self.save(bool(e.state & 0x0001))  # 0x0001 = Maj
+            return "break"
+        r.bind("<Control-s>", save_key)
+        r.bind("<Control-S>", save_key)
 
     # ------------------------------------------------------------ menus
     def _popup(self, menu, btn):
@@ -720,6 +727,9 @@ class App:
 
     # ------------------------------------------------------------ chargement
     def open_dialog(self):
+        if self.exporting:
+            self.show_toast("Attendez la fin de l'enregistrement en cours", icon=IC_INFO)
+            return
         p = filedialog.askopenfilename(title="Ouvrir une vidéo ou une photo", filetypes=FILETYPES,
                                        initialdir=os.path.dirname(self.path) if self.path else None)
         if p:
@@ -1375,7 +1385,11 @@ class App:
         ext = os.path.splitext(self.path)[1]
         if reencode and ext.lower() not in (".mp4", ".mov", ".m4v", ".mkv"):
             ext = ".mp4"
-        final = (os.path.splitext(self.path)[0] + ext) if overwrite else copy_name(self.path, ext)
+        src = self.path
+        final = (os.path.splitext(src)[0] + ext) if overwrite else copy_name(src, ext)
+        if overwrite and os.path.normcase(final) != os.path.normcase(src) and os.path.exists(final):
+            # ex. video.avi -> video.mp4 alors qu'un video.mp4 existe déjà : on fait une copie
+            overwrite, final = False, copy_name(src, ext)
         folder, name = os.path.split(final)
         tmp = os.path.join(folder, f"~{os.path.splitext(name)[0]}.tmp{ext}")
         dur = self.b - self.a
@@ -1398,9 +1412,10 @@ class App:
         for b in (self.btn_copy, self.btn_over):
             b.set_enabled(False)
         self.show_toast("Enregistrement…", progress=0.0, ms=0, icon=IC_SAVE)
-        threading.Thread(target=self._run_ffmpeg, args=(cmd, dur, tmp, final, overwrite), daemon=True).start()
+        threading.Thread(target=self._run_ffmpeg, args=(cmd, dur, tmp, final, overwrite, src),
+                         daemon=True).start()
 
-    def _run_ffmpeg(self, cmd, dur, tmp, final, overwrite):
+    def _run_ffmpeg(self, cmd, dur, tmp, final, overwrite, src):
         try:
             p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                  encoding="utf-8", errors="replace", creationflags=NOWIN)
@@ -1413,11 +1428,11 @@ class App:
             err = p.stderr.read()
             p.wait()
             ok = p.returncode == 0 and os.path.exists(tmp) and os.path.getsize(tmp) > 0
-            self.q.put(("done", (ok, tmp, final, overwrite, err), None, None))
+            self.q.put(("done", (ok, tmp, final, overwrite, err, src), None, None))
         except Exception as ex:
-            self.q.put(("done", (False, tmp, final, overwrite, str(ex)), None, None))
+            self.q.put(("done", (False, tmp, final, overwrite, str(ex), src), None, None))
 
-    def _video_done(self, ok, tmp, final, overwrite, err):
+    def _video_done(self, ok, tmp, final, overwrite, err, src):
         self.exporting = False
         for b in (self.btn_copy, self.btn_over):
             b.set_enabled(True)
@@ -1425,8 +1440,8 @@ class App:
             try:
                 self._seek_req = None
                 replace_file(tmp, final)
-                if overwrite and os.path.normcase(final) != os.path.normcase(self.path):
-                    os.remove(self.path)  # extension changée (ex. .avi -> .mp4)
+                if overwrite and os.path.normcase(final) != os.path.normcase(src):
+                    os.remove(src)  # extension changée (ex. .avi -> .mp4)
             except Exception as ex:
                 ok, err = False, str(ex)
         if not ok:

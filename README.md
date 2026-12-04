@@ -149,3 +149,21 @@ Rule of thumb in H.264 under 20 MB while staying sharp and smooth (720p60): abou
 | Ctrl+E | Compress |
 | Ctrl+S / Ctrl+Shift+S | Save copy / overwrite original |
 | Ctrl+O | Open (or drag and drop a file) |
+
+---
+
+## Contenu du dépôt · Repository content
+
+| Fichier · File | Rôle · Purpose |
+|---|---|
+| `mediaeater.pyw` | L'application (Python, Tkinter, Pillow, ffmpeg via `imageio-ffmpeg`) · The app |
+| `mediaeater.ico` | Icône, à garder à côté du script · Icon, keep it next to the script |
+| `requirements.txt` | Dépendances, installées toutes seules au 1er lancement · Dependencies, auto-installed on first run |
+
+`MediaEater.exe` n'est pas dans le dépôt : c'est un petit lanceur recompilé sur chaque PC au premier lancement (avec le compilateur C# de Windows) pour donner un nom et une icône propres dans le clic droit. Il contient les chemins locaux du PC, il ne faut donc pas le partager.
+
+`MediaEater.exe` is not in the repository: it is a small launcher rebuilt on each PC at first launch (with the Windows C# compiler) so the right-click entry has a proper name and icon. It holds local paths of that PC, so do not share it.
+
+## Licence · License
+
+[GNU AGPL v3](LICENSE)
