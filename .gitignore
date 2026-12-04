@@ -1,0 +1,11 @@
+# Lanceur compilé à l'installation : il contient des chemins locaux (dossier, profil Windows)
+MediaEater.exe
+*.zip
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Fichiers temporaires d'enregistrement
+*.tmp
+~*.tmp.*
