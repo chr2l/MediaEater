@@ -1,2 +1,2 @@
-pillow
-imageio-ffmpeg
+pillow>=10
+imageio-ffmpeg>=0.5

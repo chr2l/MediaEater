@@ -12,14 +12,14 @@ Petit éditeur rapide pour vidéos et photos, intégré au clic droit de Windows
 
 1. Il faut **Python 3** sur le PC ([python.org](https://www.python.org/downloads/), cocher « Add Python to PATH »).
 2. Double-cliquez sur **`mediaeater.pyw`**.
-   MediaEater s'ouvre et s'ajoute tout seul au clic droit de Windows. Les modules nécessaires (Pillow, ffmpeg) s'installent automatiquement au premier lancement.
+   MediaEater s'ouvre et s'ajoute tout seul au clic droit de Windows. Les modules nécessaires (Pillow, ffmpeg) s'installent automatiquement au premier lancement : une petite fenêtre l'indique, et un message explique quoi faire si l'installation échoue.
 
 Ensuite, faites un clic droit sur une vidéo ou une photo → **Ouvrir avec → MediaEater**.
 Vous pouvez aussi **glisser-déposer un fichier** sur la fenêtre de MediaEater pour l'ouvrir à la place du précédent.
 (Le menu classique, via Maj + clic droit, propose aussi « Éditer avec MediaEater ».)
 
 > Si vous déplacez le dossier, rouvrez `mediaeater.pyw` une fois pour mettre à jour le clic droit.
-> Pour le retirer : menu **⋯ → Retirer MediaEater du clic droit Windows**.
+> Pour le retirer : menu **⋯ → Retirer MediaEater du clic droit Windows**. Il ne revient plus tout seul ; pour le remettre : menu **⋯ → Ajouter MediaEater au clic droit Windows**.
 
 ### 2. Couper une vidéo
 
@@ -60,7 +60,8 @@ Repère en H.264 sous 20 Mo, en restant lisible et fluide (720p60) : environ **1
 
 - **Coupe vidéo rapide** (par défaut) : instantanée et sans perte, mais calée sur l'image clé la plus proche (quelques dixièmes de seconde d'écart possibles).
 - **Coupe précise** (menu ⋯) : à l'image près, plus lente. Elle s'active automatiquement dès que vous rognez.
-- Les photos gardent leur format (JPEG qualité 95, EXIF conservé).
+- Les photos gardent leur format (JPEG qualité 95, EXIF conservé). Les GIF, WebP et PNG animés restent animés.
+- Les sous-titres sont conservés quand le format du fichier ne change pas.
 
 ### 6. Raccourcis
 
@@ -68,8 +69,9 @@ Repère en H.264 sous 20 Mo, en restant lisible et fluide (720p60) : environ **1
 |---|---|
 | Espace | Lecture / pause (dans la sélection) |
 | ← / → | −1 s / +1 s (Maj : image par image, Ctrl : 10 s) |
+| Début / Fin | Aller au début / à la fin de la vidéo |
 | I / O | Début / fin de la sélection |
-| R | Rogner (cadre libre) |
+| R (ou C) | Rogner (cadre libre) |
 | 1 … 9 | Choisir un format |
 | Échap | Retirer le cadre |
 | Ctrl+E | Compresser |
@@ -84,14 +86,14 @@ Repère en H.264 sous 20 Mo, en restant lisible et fluide (720p60) : environ **1
 
 1. You need **Python 3** ([python.org](https://www.python.org/downloads/), tick "Add Python to PATH").
 2. Double-click **`mediaeater.pyw`**.
-   MediaEater opens and adds itself to the Windows right-click menu. Required modules (Pillow, ffmpeg) are installed automatically on first launch.
+   MediaEater opens and adds itself to the Windows right-click menu. Required modules (Pillow, ffmpeg) are installed automatically on first launch: a small window shows it, and a message explains what to do if it fails.
 
 From then on, right-click a video or photo → **Open with → MediaEater**.
 You can also **drag and drop a file** onto the MediaEater window to open it in place of the current one.
 (The classic menu, Shift + right-click, also offers "Éditer avec MediaEater".)
 
 > If you move the folder, open `mediaeater.pyw` once to refresh the right-click entry.
-> To remove it: **⋯ menu → Retirer MediaEater du clic droit Windows**.
+> To remove it: **⋯ menu → Retirer MediaEater du clic droit Windows**. It no longer comes back by itself; to add it again: **⋯ menu → Ajouter MediaEater au clic droit Windows**.
 
 *The interface is in French. The main buttons are: Ouvrir = Open, Sans le son = Mute, Compresser = Compress, Remplacer l'original = Overwrite original, Enregistrer une copie = Save a copy, Rogner = Crop, Aucun / Libre = None / Free.*
 
@@ -134,7 +136,8 @@ Rule of thumb in H.264 under 20 MB while staying sharp and smooth (720p60): abou
 
 - **Fast video cut** (default): instant and lossless, but snaps to the nearest keyframe (can be off by a few tenths of a second).
 - **Precise cut** (⋯ menu): frame-accurate, slower. It turns on automatically as soon as you crop.
-- Photos keep their format (JPEG quality 95, EXIF kept).
+- Photos keep their format (JPEG quality 95, EXIF kept). Animated GIF, WebP and PNG stay animated.
+- Subtitles are kept when the file format does not change.
 
 ### 6. Shortcuts
 
@@ -142,8 +145,9 @@ Rule of thumb in H.264 under 20 MB while staying sharp and smooth (720p60): abou
 |---|---|
 | Space | Play / pause (within the selection) |
 | ← / → | −1 s / +1 s (Shift: frame by frame, Ctrl: 10 s) |
+| Home / End | Go to the start / end of the video |
 | I / O | Selection start / end |
-| R | Crop (free frame) |
+| R (or C) | Crop (free frame) |
 | 1 … 9 | Pick a format |
 | Esc | Remove the frame |
 | Ctrl+E | Compress |

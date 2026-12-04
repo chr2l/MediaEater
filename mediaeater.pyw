@@ -6,7 +6,9 @@ Raccourcis :
   Espace            lecture / pause (dans la sélection)
   ← / →             -1 s / +1 s   (Maj : image par image, Ctrl : 10 s)
   I / O             début / fin de la sélection à la position actuelle
-  R                 rogner (afficher le cadre)      Échap : annuler le rognage
+  Début / Fin       aller au début / à la fin de la vidéo
+  R (ou C)          rogner (afficher le cadre)      Échap : annuler le rognage
+  1 … 9             choisir un format de cadre
   Ctrl+S            enregistrer une copie           Ctrl+Maj+S : remplacer l'original
   Ctrl+E            compresser pour envoyer (vidéo)
   Ctrl+O            ouvrir
@@ -24,16 +26,65 @@ import tkinter as tk
 import tkinter.font as tkfont
 from tkinter import filedialog, messagebox
 
-try:
-    from PIL import Image, ImageTk, ImageOps, ImageEnhance
-    import imageio_ffmpeg
-except ImportError:  # premier lancement sur un PC sans les modules : installation silencieuse
-    _py = os.path.join(os.path.dirname(sys.executable), "python.exe")
-    subprocess.run([_py if os.path.exists(_py) else sys.executable, "-m", "pip", "install", "--user",
-                    "--quiet", "pillow", "imageio-ffmpeg"], creationflags=0x08000000)
+REQUIREMENTS = ["pillow>=10", "imageio-ffmpeg>=0.5"]  # garder en phase avec requirements.txt
+
+
+def _install_deps():
+    """Premier lancement sur un PC sans les modules : installation avec une fenêtre d'attente.
+    ffmpeg est fourni par le paquet PyPI imageio-ffmpeg (pas de téléchargement depuis un autre site)."""
     import site
-    sys.path.append(site.getusersitepackages())
-    from PIL import Image, ImageTk, ImageOps, ImageEnhance
+    import importlib
+    py = os.path.join(os.path.dirname(sys.executable), "python.exe")
+    cmd = [py if os.path.exists(py) else sys.executable, "-m", "pip", "install", "--user",
+           "--disable-pip-version-check", "--quiet", *REQUIREMENTS]
+    win = tk.Tk()
+    win.title("MediaEater")
+    win.resizable(False, False)
+    tk.Label(win, text="Premier lancement : installation des modules nécessaires…\n"
+                       "(Pillow et ffmpeg, une minute environ)", padx=28, pady=22, justify="left").pack()
+    win.update_idletasks()
+    win.geometry(f"+{(win.winfo_screenwidth() - win.winfo_reqwidth()) // 2}"
+                 f"+{(win.winfo_screenheight() - win.winfo_reqheight()) // 3}")
+    res = {}
+
+    def run():
+        try:
+            res["r"] = subprocess.run(cmd, capture_output=True, text=True, errors="replace",
+                                      creationflags=0x08000000 if os.name == "nt" else 0)
+        except Exception as ex:
+            res["err"] = str(ex)
+
+    th = threading.Thread(target=run, daemon=True)
+    th.start()
+
+    def wait():
+        if th.is_alive():
+            win.after(200, wait)
+        else:
+            win.destroy()
+
+    win.after(200, wait)
+    win.mainloop()
+    r = res.get("r")
+    if r is not None and r.returncode == 0:
+        sys.path.append(site.getusersitepackages())
+        importlib.invalidate_caches()
+        return
+    detail = res.get("err") or ((r.stderr or r.stdout).strip()[-1200:] if r is not None else "")
+    box = tk.Tk()
+    box.withdraw()
+    messagebox.showerror("MediaEater", "Impossible d'installer les modules nécessaires (Pillow, imageio-ffmpeg).\n\n"
+                         "Vérifiez la connexion Internet, ou lancez dans un terminal :\n"
+                         "  python -m pip install --user pillow imageio-ffmpeg\n\n" + detail, parent=box)
+    sys.exit(1)
+
+
+try:
+    from PIL import Image, ImageTk, ImageOps, ImageEnhance, ImageSequence
+    import imageio_ffmpeg
+except ImportError:
+    _install_deps()
+    from PIL import Image, ImageTk, ImageOps, ImageEnhance, ImageSequence
     import imageio_ffmpeg
 
 FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
@@ -367,6 +418,22 @@ def _shell_notify():
         pass
 
 
+def shell_opted_out():
+    """Vrai si l'utilisateur a retiré MediaEater du clic droit : on ne le réinstalle plus tout seul."""
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\MediaEater") as k:
+            return winreg.QueryValueEx(k, "SansClicDroit")[0] == "1"
+    except OSError:
+        return False
+
+
+def set_shell_opt_out(v):
+    import winreg
+    with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, r"Software\MediaEater", 0, winreg.KEY_SET_VALUE) as k:
+        winreg.SetValueEx(k, "SansClicDroit", 0, winreg.REG_SZ, "1" if v else "0")
+
+
 def shell_installed():
     here, script, pyw, exe, ico = _shell_paths()
     return (_reg_get("MediaEater.Fichier", "MediaEaterVersion") == SHELL_VERSION
@@ -550,6 +617,7 @@ class App:
         self.toast = None
         self._toast_id = 0
         self.exporting = False
+        self.cdialog = None  # fenêtre Compresser ouverte
 
         root.title(APP_NAME)
         root.configure(bg=T["win"])
@@ -706,7 +774,11 @@ class App:
         m.add_separator()
         m.add_command(label="Raccourcis clavier", command=lambda: messagebox.showinfo(APP_NAME, __doc__.split("Raccourcis :")[1]))
         m.add_separator()
-        m.add_command(label="Retirer MediaEater du clic droit Windows", command=self._uninstall)
+        if os.name == "nt":
+            if shell_installed():
+                m.add_command(label="Retirer MediaEater du clic droit Windows", command=self._uninstall)
+            else:
+                m.add_command(label="Ajouter MediaEater au clic droit Windows", command=self._install)
         self._popup(m, self.btn_more)
 
     def on_drop(self, files):
@@ -715,15 +787,32 @@ class App:
             self.show_toast("Format non pris en charge", icon=IC_INFO)
         elif self.exporting:
             self.show_toast("Attendez la fin de l'enregistrement en cours", icon=IC_INFO)
+        elif self.cdialog is not None and self.cdialog.winfo_exists():
+            self.cdialog.lift()
+            self.show_toast("Fermez d'abord la fenêtre Compresser", icon=IC_INFO)
         else:
             self.load(ok[0])
             self.root.lift()
 
     def _uninstall(self):
         if messagebox.askyesno(APP_NAME, "Retirer MediaEater du clic droit de Windows ?\n\n"
-                                         "(Il se réinstallera si vous relancez mediaeater.pyw.)"):
-            uninstall_shell()
+                                         "(Pour le remettre : menu ⋯ ➜ Ajouter MediaEater au clic droit.)"):
+            try:
+                uninstall_shell()
+                set_shell_opt_out(True)
+            except Exception as ex:
+                messagebox.showerror(APP_NAME, f"Impossible de retirer MediaEater du clic droit :\n{ex}")
+                return
             self.show_toast("MediaEater retiré du clic droit", icon=IC_INFO)
+
+    def _install(self):
+        try:
+            set_shell_opt_out(False)
+            install_shell()
+        except Exception as ex:
+            messagebox.showerror(APP_NAME, f"Impossible d'ajouter MediaEater au clic droit :\n{ex}")
+            return
+        self.show_toast("MediaEater ajouté au clic droit : Ouvrir avec ➜ MediaEater")
 
     # ------------------------------------------------------------ chargement
     def open_dialog(self):
@@ -1352,6 +1441,17 @@ class App:
         final = self.path if overwrite else copy_name(self.path, ext)
         tmp = final + ".tmp"
         fmt = Image.registered_extensions().get(ext.lower(), "PNG")
+        if fmt in ("GIF", "WEBP", "PNG"):
+            try:
+                with Image.open(self.path) as src:
+                    animated = getattr(src, "is_animated", False)
+                if animated:
+                    self._save_animation((x, y, x + w, y + h), tmp, final, fmt)
+                    self._saved(final, overwrite)
+                    return
+            except Exception as ex:
+                messagebox.showerror(APP_NAME, f"Échec de l'enregistrement :\n{ex}")
+                return
         kw = {}
         if self.photo.info.get("icc_profile"):
             kw["icc_profile"] = self.photo.info["icc_profile"]
@@ -1380,6 +1480,29 @@ class App:
             return
         self._saved(final, overwrite)
 
+    def _save_animation(self, box, tmp, final, fmt):
+        """Rogne toutes les images d'une animation (GIF, WebP, PNG animé) en gardant le rythme."""
+        frames, durations = [], []
+        with Image.open(self.path) as src:  # fermé avant d'écrire : Windows verrouille les fichiers ouverts
+            for fr in ImageSequence.Iterator(src):
+                durations.append(fr.info.get("duration", src.info.get("duration", 100)) or 100)
+                frames.append(fr.convert("RGBA").crop(box))
+            loop = src.info.get("loop", 0)
+        kw = dict(save_all=True, append_images=frames[1:], duration=durations, loop=loop)
+        if fmt == "GIF":
+            kw["disposal"] = 2
+        elif fmt == "WEBP":
+            kw["quality"] = 95
+        try:
+            frames[0].save(tmp, format=fmt, **kw)
+            replace_file(tmp, final)
+        except Exception:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+            raise
+
     def _save_video(self, overwrite, crop):
         reencode = self.precise.get() or crop is not None
         ext = os.path.splitext(self.path)[1]
@@ -1393,41 +1516,54 @@ class App:
         folder, name = os.path.split(final)
         tmp = os.path.join(folder, f"~{os.path.splitext(name)[0]}.tmp{ext}")
         dur = self.b - self.a
-        cmd = [FFMPEG, "-y", "-hide_banner", "-v", "error", "-nostats", "-progress", "pipe:1",
-               "-ss", f"{self.a:.3f}", "-i", self.path, "-t", f"{dur:.3f}", "-map", "0:v:0"]
-        cmd += ["-an"] if self.mute else ["-map", "0:a?"]
-        if reencode:
-            if crop:
-                x, y, w, h = crop
-                cmd += ["-vf", f"crop={w}:{h}:{x}:{y}"]
-            cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p"]
-            if not self.mute:
-                cmd += ["-c:a", "aac", "-b:a", "192k"]
-            if ext.lower() in (".mp4", ".mov", ".m4v"):
-                cmd += ["-movflags", "+faststart"]
-        else:
-            cmd += ["-c", "copy", "-avoid_negative_ts", "make_zero"]
-        cmd.append(tmp)
+
+        def build(subs):
+            cmd = [FFMPEG, "-y", "-hide_banner", "-v", "error", "-nostats", "-progress", "pipe:1",
+                   "-ss", f"{self.a:.3f}", "-i", src, "-t", f"{dur:.3f}", "-map", "0:v:0"]
+            cmd += ["-an"] if self.mute else ["-map", "0:a?"]
+            if subs:
+                cmd += ["-map", "0:s?"]
+            if reencode:
+                if crop:
+                    x, y, w, h = crop
+                    cmd += ["-vf", f"crop={w}:{h}:{x}:{y}"]
+                cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p"]
+                if not self.mute:
+                    cmd += ["-c:a", "aac", "-b:a", "192k"]
+                if subs:
+                    cmd += ["-c:s", "copy"]
+                if ext.lower() in (".mp4", ".mov", ".m4v"):
+                    cmd += ["-movflags", "+faststart"]
+            else:
+                cmd += ["-c", "copy", "-avoid_negative_ts", "make_zero"]
+            return cmd + [tmp]
+
+        # sous-titres gardés si le conteneur ne change pas ; sinon, ou en cas d'échec, sans eux
+        same = ext.lower() == os.path.splitext(src)[1].lower()
+        cmds = [build(True), build(False)] if same else [build(False)]
         self.exporting = True
         for b in (self.btn_copy, self.btn_over):
             b.set_enabled(False)
         self.show_toast("Enregistrement…", progress=0.0, ms=0, icon=IC_SAVE)
-        threading.Thread(target=self._run_ffmpeg, args=(cmd, dur, tmp, final, overwrite, src),
+        threading.Thread(target=self._run_ffmpeg, args=(cmds, dur, tmp, final, overwrite, src),
                          daemon=True).start()
 
-    def _run_ffmpeg(self, cmd, dur, tmp, final, overwrite, src):
+    def _run_ffmpeg(self, cmds, dur, tmp, final, overwrite, src):
         try:
-            p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                                 encoding="utf-8", errors="replace", creationflags=NOWIN)
-            for line in p.stdout:
-                if line.startswith(("out_time_us=", "out_time_ms=")):
-                    try:
-                        self.q.put(("progress", min(1.0, int(line.split("=")[1]) / 1e6 / dur), None, None))
-                    except ValueError:
-                        pass
-            err = p.stderr.read()
-            p.wait()
-            ok = p.returncode == 0 and os.path.exists(tmp) and os.path.getsize(tmp) > 0
+            for cmd in cmds:
+                p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                     encoding="utf-8", errors="replace", creationflags=NOWIN)
+                for line in p.stdout:
+                    if line.startswith(("out_time_us=", "out_time_ms=")):
+                        try:
+                            self.q.put(("progress", min(1.0, int(line.split("=")[1]) / 1e6 / dur), None, None))
+                        except ValueError:
+                            pass
+                err = p.stderr.read()
+                p.wait()
+                ok = p.returncode == 0 and os.path.exists(tmp) and os.path.getsize(tmp) > 0
+                if ok:
+                    break
             self.q.put(("done", (ok, tmp, final, overwrite, err, src), None, None))
         except Exception as ex:
             self.q.put(("done", (False, tmp, final, overwrite, str(ex), src), None, None))
@@ -1539,6 +1675,7 @@ class CompressDialog:
         top.configure(bg=T["bar"])
         top.resizable(False, False)
         top.transient(a.root)
+        a.cdialog = top
         bg = T["bar"]
         body = tk.Frame(top, bg=bg)
         body.pack(fill="both", padx=24, pady=20)
@@ -1910,12 +2047,13 @@ def main():
         pass
     if os.name == "nt":
         try:
-            if not shell_installed():
+            if not shell_opted_out() and not shell_installed():
                 install_shell()
                 if len(sys.argv) <= 1:
                     root.after(400, lambda: app.show_toast("MediaEater est ajouté au clic droit : Ouvrir avec ➜ MediaEater", ms=7000))
-        except Exception:
-            pass
+        except Exception as ex:
+            msg = f"Clic droit Windows non modifié : {ex}"
+            root.after(400, lambda: app.show_toast(msg, icon=IC_WARN, ms=9000))
     root.mainloop()
 
 
