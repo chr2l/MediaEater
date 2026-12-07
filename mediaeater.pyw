@@ -8,6 +8,8 @@ Raccourcis :
   I / O             début / fin de la sélection à la position actuelle
   Début / Fin       aller au début / à la fin de la vidéo
   R (ou C)          rogner (afficher le cadre)      Échap : annuler le rognage
+  Ctrl+R            pivoter de 90° à droite         Ctrl+Maj+R : à gauche
+  B                 rogner les bandes noires détectées
   1 … 9             choisir un format de cadre
   Ctrl+S            enregistrer une copie           Ctrl+Maj+S : remplacer l'original
   Ctrl+E            compresser pour envoyer (vidéo)
@@ -527,25 +529,62 @@ def probe(path):
             "kbps": int(br.group(1)) if (br := re.search(r"bitrate:\s*(\d+) kb/s", err)) else 0}
 
 
-def grab_frame(path, t, w, h):
+def rot_filter(rot):
+    """Filtres ffmpeg pour pivoter de rot degrés dans le sens des aiguilles d'une montre."""
+    return {90: ["transpose=1"], 180: ["hflip", "vflip"], 270: ["transpose=2"]}.get(rot % 360, [])
+
+
+def grab_frame(path, t, w, h, rot=0):
+    vf = ",".join(rot_filter(rot) + [f"scale={w}:{h}"])
     for tt in (t, max(0.0, t - 0.5), max(0.0, t - 2)):
         cmd = [FFMPEG, "-v", "error", "-ss", f"{tt:.3f}", "-i", path, "-frames:v", "1",
-               "-vf", f"scale={w}:{h}", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
+               "-vf", vf, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
         out = subprocess.run(cmd, capture_output=True, creationflags=NOWIN).stdout
         if len(out) >= w * h * 3:
             return Image.frombytes("RGB", (w, h), out[: w * h * 3])
     return None
 
 
+BLACK_LIMIT = 24  # niveau (0-255) en dessous duquel un pixel compte comme noir
+
+
+def detect_borders_video(path, dur, rot=0):
+    """Bandes noires d'une vidéo (ffmpeg cropdetect sur 5 moments) : (x, y, w, h) ou None.
+    On garde l'union des zones utiles, pour ne pas couper une scène plus large que les autres."""
+    box = None
+    for i in range(5):
+        t = dur * (i + 0.5) / 5
+        vf = ",".join(rot_filter(rot) + [f"cropdetect=limit={BLACK_LIMIT}:round=2:reset=0"])
+        r = subprocess.run([FFMPEG, "-hide_banner", "-ss", f"{t:.3f}", "-i", path, "-frames:v", "12",
+                            "-an", "-vf", vf, "-f", "null", "-"], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", creationflags=NOWIN)
+        m = re.findall(r"crop=(\d+):(\d+):(\d+):(\d+)", r.stderr)
+        if not m:
+            continue
+        w, h, x, y = map(int, m[-1])
+        if w <= 0 or h <= 0:
+            continue
+        b = (x, y, x + w, y + h)
+        box = b if box is None else (min(box[0], b[0]), min(box[1], b[1]), max(box[2], b[2]), max(box[3], b[3]))
+    return None if box is None else (box[0], box[1], box[2] - box[0], box[3] - box[1])
+
+
+def detect_borders_image(img):
+    """Bandes noires d'une photo : (x, y, w, h) de la zone utile, ou None."""
+    bbox = img.convert("L").point(lambda v: 255 if v > BLACK_LIMIT else 0).getbbox()
+    return None if not bbox else (bbox[0], bbox[1], bbox[2] - bbox[0], bbox[3] - bbox[1])
+
+
 class Player:
     """Lecture (sans le son) à vitesse réelle via ffmpeg -> images RGB."""
     FPS = 25
 
-    def __init__(self, path, t0, w, h, out_q):
+    def __init__(self, path, t0, w, h, out_q, rot=0):
         self.t0, self.w, self.h, self.q = t0, w, h, out_q
         self.stopped = False
+        vf = ",".join(rot_filter(rot) + [f"fps={self.FPS}", f"scale={w}:{h}"])
         cmd = [FFMPEG, "-v", "error", "-re", "-ss", f"{t0:.3f}", "-i", path, "-an",
-               "-vf", f"fps={self.FPS},scale={w}:{h}", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
+               "-vf", vf, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
         self.proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                      creationflags=NOWIN, bufsize=w * h * 3)
         threading.Thread(target=self._run, daemon=True).start()
@@ -618,6 +657,8 @@ class App:
         self._toast_id = 0
         self.exporting = False
         self.cdialog = None  # fenêtre Compresser ouverte
+        self.rot = 0  # rotation demandée (0, 90, 180, 270, sens horaire)
+        self.borders = None  # zone utile hors bandes noires (x, y, w, h), si détectée
 
         root.title(APP_NAME)
         root.configure(bg=T["win"])
@@ -642,6 +683,8 @@ class App:
 
         self.btn_open = FButton(inner, IC_OPEN, "Ouvrir", tip="Ctrl+O", command=self.open_dialog)
         self.btn_open.pack(side="left")
+        self.btn_rot = FButton(inner, IC_ROTATE, "Pivoter", tip="Pivoter de 90° à droite  (Ctrl+R, Ctrl+Maj+R : à gauche)",
+                               command=lambda: self.rotate(90))
         self.btn_mute = FButton(inner, IC_MUTE, "Sans le son", tip="Retirer la piste audio", command=self.toggle_mute)
 
         self.btn_more = FButton(inner, IC_MORE, tip="Plus d'options", command=self._more_menu)
@@ -672,6 +715,8 @@ class App:
         self.lbl_cropinfo = tk.Label(self.side, text="", bg=T["bar"], fg=T["sub"], font=F["small"],
                                      justify="left", anchor="w", wraplength=150)
         self.lbl_cropinfo.pack(fill="x", padx=18, pady=(12, 0))
+        self.btn_borders = FButton(self.side, IC_CROP, "Bandes noires", bg=T["bar"],
+                                   tip="Rogner les bandes noires détectées  (B)", command=self.apply_borders)
 
         self.canvas = tk.Canvas(self.mid, bg=T["canvas"], highlightthickness=0)
         self.canvas.pack(side="left", fill="both", expand=True)
@@ -704,9 +749,10 @@ class App:
 
     def _set_mode(self, kind):
         """kind : None (rien d'ouvert), 'video' ou 'image'."""
-        for w in (self.bottom, self.bsep, self.btn_mute, self.btn_comp, self.sep2, self.side, self.sidesep):
+        for w in (self.bottom, self.bsep, self.btn_rot, self.btn_mute, self.btn_comp, self.sep2, self.side, self.sidesep):
             w.pack_forget()
         if kind:
+            self.btn_rot.pack(side="left", padx=(4, 0))
             self.side.pack(side="right", fill="y", before=self.canvas)
             self.sidesep.pack(side="right", fill="y", before=self.canvas)
         if kind == "video":
@@ -741,11 +787,19 @@ class App:
             r.bind(key, k(self.set_a))
         for key in "oO":
             r.bind(key, k(self.set_b))
+        for key in "bB":
+            r.bind(key, k(self.apply_borders))
         for key in "rRcC":
             r.bind(key, k(self.toggle_crop))
         for i, (fk, _l, _r) in enumerate(FORMATS):
             r.bind(str(i + 1), k(lambda fk=fk: self.set_format(fk)))
         r.bind("<Escape>", k(lambda: self.set_format("none")))
+
+        def rot_key(e):
+            self.rotate(-90 if e.state & 0x0001 else 90)  # Maj : à gauche
+            return "break"
+        r.bind("<Control-r>", rot_key)
+        r.bind("<Control-R>", rot_key)
         # Verr. Maj donne aussi des majuscules : seule la touche Maj décide de « Remplacer l'original »
         for key in "oO":
             r.bind(f"<Control-{key}>", k(self.open_dialog))
@@ -841,6 +895,7 @@ class App:
         self.path, self.info, self.photo = path, info, photo
         self.a, self.b, self.pos = 0.0, info["duration"], 0.0
         self.crop, self.crop_on, self.img, self.fmt = None, False, None, "none"
+        self.rot = 0
         self.tk_full = self.tk_dim = self._dim_src = None
         self.thumbs, self._strip = [], None
         self._update_side()
@@ -851,21 +906,101 @@ class App:
         if is_img:
             self._show_photo()
         else:
-            threading.Thread(target=self._thumbs_worker, args=(path, info), daemon=True).start()
+            threading.Thread(target=self._thumbs_worker, args=(path, info, 0), daemon=True).start()
             self._refresh()
             self.seek(0)
+        self._start_detect()
 
-    def _thumbs_worker(self, path, info):
+    # ------------------------------------------------------------ bandes noires
+    def _start_detect(self):
+        self.borders = None
+        self.btn_borders.pack_forget()
+        key, info = (self.path, self.rot), self.info
+        photo = self.photo
+
+        def work():
+            try:
+                box = detect_borders_image(photo) if info["image"] else \
+                    detect_borders_video(key[0], info["duration"], key[1])
+            except Exception:
+                box = None
+            self.q.put(("borders", box, None, key))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _borders_found(self, box):
+        W, H = self.info["w"], self.info["h"]
+        if not box:
+            return
+        x, y, w, h = box
+        if w < 16 or h < 16 or (w * h) / (W * H) > 0.99 or max(x, y, W - x - w, H - y - h) < 4:
+            return  # rien de notable à retirer
+        self.borders = box
+        self.btn_borders.pack(anchor="w", padx=12, pady=(10, 0))
+        self.show_toast(f"Bandes noires détectées — zone utile {w} × {h}", icon=IC_CROP, ms=7000,
+                        action=("Rogner", self.apply_borders))
+
+    def apply_borders(self):
+        if not self.info or not self.borders:
+            return
+        self.hide_toast()
+        self.fmt, self.crop_on = "free", True
+        self._set_crop(*self.borders, refresh=False)
+        self._update_side()
+        self._update_crop()
+
+    def _snap(self, v, edges):
+        """Aimante une coordonnée (pixels de la source) aux bords des bandes noires."""
+        tol = 10 / self.disp[4]  # 10 pixels à l'écran
+        best = min(edges, key=lambda e: abs(e - v), default=None)
+        return best if best is not None and abs(best - v) <= tol else v
+
+    def _thumbs_worker(self, path, info, rot):
         h = 40
         w = max(24, min(160, round(h * info["w"] / info["h"])))
         n, out = 14, []
         for i in range(n):
-            if self.path != path:
+            if self.path != path or self.rot != rot:
                 return
-            img = grab_frame(path, info["duration"] * (i + 0.5) / n, w, h)
+            img = grab_frame(path, info["duration"] * (i + 0.5) / n, w, h, rot)
             if img:
                 out.append(img)
-        self.q.put(("thumbs", out, None, path))
+        self.q.put(("thumbs", out, None, (path, rot)))
+
+    # ------------------------------------------------------------ rotation
+    SWAP_FMT = {"16:9": "9:16", "9:16": "16:9", "4:3": "3:4", "3:4": "4:3", "32:9": "free"}
+
+    def rotate(self, deg):
+        """Pivote de 90° (deg = 90 : à droite, -90 : à gauche). Le cadre de rognage suit l'image."""
+        if not self.info or self.exporting:
+            return
+        was_playing = self.player is not None
+        self.stop()
+        W, H = self.info["w"], self.info["h"]
+        if self.info["image"]:
+            self.photo = self.photo.transpose(Image.Transpose.ROTATE_270 if deg > 0 else Image.Transpose.ROTATE_90)
+        self.rot = (self.rot + deg) % 360
+        self.info = dict(self.info, w=H, h=W)
+        if self.crop:
+            x, y, w, h = self.crop
+            self.crop = (H - y - h, x, h, w) if deg > 0 else (y, W - x - w, h, w)
+        if self.fmt in self.SWAP_FMT:
+            self.fmt = self.SWAP_FMT[self.fmt]
+            self._update_side()
+        self.tk_full = self.tk_dim = self._dim_src = None
+        self._compute_disp()
+        if self.info["image"]:
+            self._show_photo()
+        else:
+            self.thumbs, self._strip = [], None
+            threading.Thread(target=self._thumbs_worker, args=(self.path, self.info, self.rot), daemon=True).start()
+            if was_playing:
+                self.play_from(self.pos, self.b if self.a <= self.pos < self.b else None)
+            else:
+                self.seek(self.pos)
+        self.show_toast(f"Pivoté — {self.info['w']} × {self.info['h']}" if self.rot else "Orientation d'origine",
+                        icon=IC_ROTATE, ms=2000)
+        self._start_detect()
 
     # ------------------------------------------------------------ affichage
     def _compute_disp(self):
@@ -1124,7 +1259,7 @@ class App:
             self.play_from(t, self.b if self.a <= t < self.b else None)
             return
         _, _, dw, dh, _ = self.disp
-        self._seek_req = (self.path, t, dw, dh)
+        self._seek_req = (self.path, t, dw, dh, self.rot)
         self._seek_evt.set()
 
     def _seek_worker(self):
@@ -1152,7 +1287,7 @@ class App:
                         break
                 elif kind == "eof" and src is self.player:
                     self.stop()
-                elif kind == "thumbs" and src == self.path:
+                elif kind == "thumbs" and src == (self.path, self.rot):
                     self.thumbs, self._strip = img, None
                     self._draw_trim()
                 elif kind == "progress":
@@ -1164,6 +1299,8 @@ class App:
                                     action=("Annuler", self._cancel_compress))
                 elif kind == "cdone":
                     self._compress_done(*img)
+                elif kind == "borders" and src == (self.path, self.rot):
+                    self._borders_found(img)
                 elif kind == "drop":
                     self.on_drop(img)
         except queue.Empty:
@@ -1180,7 +1317,7 @@ class App:
         self.stop()
         _, _, dw, dh, _ = self.disp
         self.play_until = until
-        self.player = Player(self.path, t, dw, dh, self.q)
+        self.player = Player(self.path, t, dw, dh, self.q, self.rot)
         self.btn_play.icon = IC_PAUSE
         self.btn_play._draw()
 
@@ -1344,10 +1481,19 @@ class App:
             return
         px, py = self._to_video(e.x, e.y)
         ox, oy = d["origin"]
+        b = self.borders
+        xs, ys = ((b[0], b[0] + b[2]), (b[1], b[1] + b[3])) if b else ((), ())
         if d["mode"] == "move":
             x, y, w, h = d["start"]
-            self._set_crop(x + px - ox, y + py - oy, w, h)
-        elif d["mode"] == "new":
+            nx, ny = x + px - ox, y + py - oy
+            sx, sx2 = self._snap(nx, xs), self._snap(nx + w, xs)
+            sy, sy2 = self._snap(ny, ys), self._snap(ny + h, ys)
+            nx = sx if sx != nx else (sx2 - w if sx2 != nx + w else nx)
+            ny = sy if sy != ny else (sy2 - h if sy2 != ny + h else ny)
+            self._set_crop(nx, ny, w, h)
+            return
+        px, py = self._snap(px, xs), self._snap(py, ys)
+        if d["mode"] == "new":
             if abs(px - ox) < 4 and abs(py - oy) < 4:
                 return
             m = ("t" if py < oy else "b") + ("l" if px < ox else "r")
@@ -1417,13 +1563,13 @@ class App:
         self.stop()
         crop = self._effective_crop()
         if self.info["image"]:
-            if not crop:
-                self.show_toast("Rien à enregistrer : tracez d'abord un cadre", icon=IC_INFO)
+            if not crop and not self.rot:
+                self.show_toast("Rien à enregistrer : tracez un cadre ou pivotez l'image", icon=IC_INFO)
                 return
         else:
             full = self.a <= 0.01 and self.b >= self.info["duration"] - 0.01
-            if full and not crop and not self.mute:
-                self.show_toast("Rien à enregistrer : réglez la sélection ou le cadre", icon=IC_INFO)
+            if full and not crop and not self.mute and not self.rot:
+                self.show_toast("Rien à enregistrer : réglez la sélection, le cadre ou la rotation", icon=IC_INFO)
                 return
         if overwrite and not messagebox.askyesno(
                 APP_NAME, f"Remplacer l'original ?\n\n{os.path.basename(self.path)}\n\n"
@@ -1435,7 +1581,7 @@ class App:
             self._save_video(overwrite, crop)
 
     def _save_photo(self, overwrite, crop):
-        x, y, w, h = crop
+        x, y, w, h = crop or (0, 0, self.info["w"], self.info["h"])
         img = self.photo.crop((x, y, x + w, y + h))
         ext = os.path.splitext(self.path)[1]
         final = self.path if overwrite else copy_name(self.path, ext)
@@ -1483,10 +1629,13 @@ class App:
     def _save_animation(self, box, tmp, final, fmt):
         """Rogne toutes les images d'une animation (GIF, WebP, PNG animé) en gardant le rythme."""
         frames, durations = [], []
+        turn = {90: Image.Transpose.ROTATE_270, 180: Image.Transpose.ROTATE_180,
+                270: Image.Transpose.ROTATE_90}.get(self.rot)
         with Image.open(self.path) as src:  # fermé avant d'écrire : Windows verrouille les fichiers ouverts
             for fr in ImageSequence.Iterator(src):
                 durations.append(fr.info.get("duration", src.info.get("duration", 100)) or 100)
-                frames.append(fr.convert("RGBA").crop(box))
+                fr = fr.convert("RGBA")
+                frames.append((fr.transpose(turn) if turn else fr).crop(box))
             loop = src.info.get("loop", 0)
         kw = dict(save_all=True, append_images=frames[1:], duration=durations, loop=loop)
         if fmt == "GIF":
@@ -1504,7 +1653,7 @@ class App:
             raise
 
     def _save_video(self, overwrite, crop):
-        reencode = self.precise.get() or crop is not None
+        reencode = self.precise.get() or crop is not None or self.rot != 0
         ext = os.path.splitext(self.path)[1]
         if reencode and ext.lower() not in (".mp4", ".mov", ".m4v", ".mkv"):
             ext = ".mp4"
@@ -1524,9 +1673,12 @@ class App:
             if subs:
                 cmd += ["-map", "0:s?"]
             if reencode:
+                vf = rot_filter(self.rot)
                 if crop:
                     x, y, w, h = crop
-                    cmd += ["-vf", f"crop={w}:{h}:{x}:{y}"]
+                    vf.append(f"crop={w}:{h}:{x}:{y}")
+                if vf:
+                    cmd += ["-vf", ",".join(vf)]
                 cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p"]
                 if not self.mute:
                     cmd += ["-c:a", "aac", "-b:a", "192k"]
@@ -1685,7 +1837,7 @@ class CompressDialog:
         cw, ch = (self.crop[2], self.crop[3]) if self.crop else (src["w"], src["h"])
         tk.Label(body, bg=bg, fg=T["sub"], font=F["small"], justify="left",
                  text=f"Source : {what} · {tfmt(self.dur)} · {cw}×{ch} · {src['fps']:g} i/s"
-                      + (" · rognée" if self.crop else "") + (" · sans le son" if a.mute else "")
+                      + (" · rognée" if self.crop else "") + (f" · pivotée de {a.rot}°" if a.rot else "") + (" · sans le son" if a.mute else "")
                  ).pack(anchor="w", pady=(2, 14))
 
         tk.Label(body, text="Taille maximale", bg=bg, fg=T["text"], font=F["ui_b"]).pack(anchor="w")
@@ -1853,7 +2005,7 @@ def _compress_methods():
         for b in (self.btn_copy, self.btn_over, self.btn_comp):
             b.set_enabled(False)
         crop = self._effective_crop()
-        threading.Thread(target=self._compress_worker, args=(jobs, outs, crop, self.path, self.mute),
+        threading.Thread(target=self._compress_worker, args=(jobs, outs, crop, self.path, self.mute, self.rot),
                          daemon=True).start()
 
     def _cancel_compress(self):
@@ -1864,7 +2016,7 @@ def _compress_methods():
             except Exception:
                 pass
 
-    def _compress_worker(self, jobs, outs, crop, src, mute):
+    def _compress_worker(self, jobs, outs, crop, src, mute, rot=0):
         tmpdir = tempfile.mkdtemp(prefix="mediaeater_")
         results, err = [], ""
         n = len(jobs)
@@ -1874,7 +2026,7 @@ def _compress_methods():
                 vk = p["video_k"]
                 tmp_out = os.path.join(tmpdir, f"part{i}.mp4")
                 for attempt in range(3):
-                    vf = []
+                    vf = rot_filter(rot)
                     if crop:
                         vf.append(f"crop={crop[2]}:{crop[3]}:{crop[0]}:{crop[1]}")
                     vf.append(f"scale={p['w']}:{p['h']}:flags=lanczos")

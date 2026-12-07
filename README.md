@@ -35,6 +35,12 @@ Vous pouvez aussi **glisser-déposer un fichier** sur la fenêtre de MediaEater 
   **Libre, Original, 16:9, 9:16, 4:3, 3:4, 1:1, 32:9** (touches **1 à 9**).
 - Tirez les **coins** ou les **bords** pour redimensionner, glissez l'**intérieur** pour déplacer.
 - La zone grisée sera supprimée. **Aucun** (ou Échap) retire le cadre.
+- **Bandes noires** : MediaEater les détecte à l'ouverture et propose de les rogner (bouton **Bandes noires** ou touche **B**). En réglant le cadre à la main, ses bords s'aimantent aux limites détectées.
+
+### Pivoter
+
+- **Pivoter** (Ctrl+R) tourne l'image de 90° à droite, **Ctrl+Maj+R** à gauche. Le cadre de rognage suit.
+- Une vidéo pivotée est ré-encodée à l'enregistrement (comme pour un rognage).
 
 ### 4. Compresser pour envoyer (vidéo)
 
@@ -72,6 +78,8 @@ Repère en H.264 sous 20 Mo, en restant lisible et fluide (720p60) : environ **1
 | Début / Fin | Aller au début / à la fin de la vidéo |
 | I / O | Début / fin de la sélection |
 | R (ou C) | Rogner (cadre libre) |
+| B | Rogner les bandes noires |
+| Ctrl+R / Ctrl+Maj+R | Pivoter à droite / à gauche |
 | 1 … 9 | Choisir un format |
 | Échap | Retirer le cadre |
 | Ctrl+E | Compresser |
@@ -111,6 +119,12 @@ You can also **drag and drop a file** onto the MediaEater window to open it in p
   **Libre (free), Original, 16:9, 9:16, 4:3, 3:4, 1:1, 32:9** (keys **1 to 9**).
 - Drag the **corners** or **edges** to resize, drag the **inside** to move.
 - The greyed-out area will be removed. **Aucun** (or Esc) removes the frame.
+- **Black bars**: MediaEater detects them on opening and offers to crop them (**Bandes noires** button or **B** key). When you adjust the frame by hand, its edges snap to the detected limits.
+
+### Rotate
+
+- **Pivoter** (Ctrl+R) turns the picture 90° right, **Ctrl+Shift+R** left. The crop frame follows.
+- A rotated video is re-encoded when saved (as with a crop).
 
 ### 4. Compress for sharing (video)
 
@@ -148,6 +162,8 @@ Rule of thumb in H.264 under 20 MB while staying sharp and smooth (720p60): abou
 | Home / End | Go to the start / end of the video |
 | I / O | Selection start / end |
 | R (or C) | Crop (free frame) |
+| B | Crop black bars |
+| Ctrl+R / Ctrl+Shift+R | Rotate right / left |
 | 1 … 9 | Pick a format |
 | Esc | Remove the frame |
 | Ctrl+E | Compress |
