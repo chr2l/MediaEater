@@ -9,3 +9,6 @@ __pycache__/
 # Fichiers temporaires d'enregistrement
 *.tmp
 ~*.tmp.*
+
+# Vitrine construite (vitrine/construire.py)
+_site/
