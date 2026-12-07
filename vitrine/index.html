@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>MediaEater · couper, rogner et compresser tes vidéos et photos en un clic droit</title>
+<meta name="description" content="MediaEater : un petit éditeur gratuit et libre pour Windows. Clic droit sur une vidéo ou une photo pour la couper, la rogner ou la compresser sous 10 Mo. Sans compte, sans pub, rien n'est envoyé en ligne.">
+<link rel="canonical" href="https://mediaeater.elie.place/">
+<meta name="theme-color" content="#16141A" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F7F4F2" media="(prefers-color-scheme: light)">
+<link rel="icon" href="/static/icons/favicon.ico" sizes="any">
+<link rel="icon" href="/static/icons/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:url" content="https://mediaeater.elie.place/">
+<meta property="og:title" content="MediaEater">
+<meta property="og:description" content="Couper, rogner, compresser. Ton éditeur vidéo et photo, dans le clic droit de Windows. Gratuit et libre.">
+<meta property="og:image" content="https://mediaeater.elie.place/static/icons/icon-192.png">
+<link rel="preload" href="/static/polices/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/vitrine.css?v={{v}}">
+</head>
+<body>
+<a class="skip" href="#haut">Aller au contenu</a>
+
+<!-- Page courte, façon page produit, sur le modèle de la vitrine de MediaVior :
+     une phrase, un bouton, l'appli en grand, puis le reste en bref. -->
+<header class="v-top">
+  <a class="v-top__brand" href="#haut"><img src="/static/icons/icon-64.png" width="26" height="26" alt="">MediaEater</a>
+  <a class="v-top__dl" href="#telecharger">Télécharger</a>
+</header>
+
+<main id="haut">
+
+  <!-- Accroche : une phrase, un bouton, l'appli en grand -->
+  <section class="v-hero">
+    <h1 class="v-hero__title">Coupe, rogne, compresse.<br><em>En un clic droit.</em></h1>
+    <p class="v-hero__lead">Un petit éditeur vidéo et photo qui s'ajoute au clic droit de Windows.
+      Tu ouvres, tu ajustes, tu enregistres. Gratuit, sans compte, sans pub, et rien ne quitte ton PC.</p>
+    <div class="v-hero__dl">
+      <a class="btn btn--solid" href="/MediaEater.zip" download><svg class="os-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 5.1 10.4 4v7.1H3zm8.3-1.2L21 2.5v8.6h-9.7zM3 12.1h7.4v7.1L3 18.1zm8.3 0H21v8.6l-9.7-1.4z"/></svg>Télécharger pour Windows</a>
+      <a class="btn btn--ghost" href="#installer">Comment l'installer</a>
+    </div>
+    <p class="v-hero__alt">Windows 10 et 11 · nécessite Python 3 (gratuit)</p>
+
+    <figure class="v-shot">
+      <svg viewBox="0 0 1120 700" role="img" aria-labelledby="apercuTitre" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Inter, sans-serif">
+        <title id="apercuTitre">Aperçu de MediaEater : une vidéo ouverte, un cadre 4:3 tracé sur l'image, la frise du bas avec le début et la fin de la sélection.</title>
+        <defs>
+          <linearGradient id="ciel" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#2B1E5A"/><stop offset="0.55" stop-color="#E2456C"/><stop offset="1" stop-color="#FF9A4D"/>
+          </linearGradient>
+          <linearGradient id="frise" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#3A2C6E"/><stop offset="0.3" stop-color="#C23E6A"/><stop offset="0.6" stop-color="#F07A4A"/><stop offset="1" stop-color="#2E4A6E"/>
+          </linearGradient>
+          <clipPath id="image"><rect x="60" y="96" width="760" height="428"/></clipPath>
+        </defs>
+        <rect class="app-win" width="1120" height="700"/>
+        <!-- Barre du haut -->
+        <rect class="app-bar" width="1120" height="52"/>
+        <rect class="app-border" y="52" width="1120" height="1"/>
+        <g font-size="13">
+          <rect class="app-btn" x="14" y="10" width="86" height="32" rx="6"/><text class="app-text" x="57" y="31" text-anchor="middle">Ouvrir</text>
+          <rect class="app-btn" x="108" y="10" width="112" height="32" rx="6"/><text class="app-text" x="164" y="31" text-anchor="middle">Sans le son</text>
+          <rect class="app-btn" x="228" y="10" width="36" height="32" rx="6"/><text class="app-text" x="246" y="31" text-anchor="middle">⋯</text>
+          <rect class="app-btn" x="604" y="10" width="112" height="32" rx="6"/><text class="app-text" x="660" y="31" text-anchor="middle">Compresser</text>
+          <rect class="app-btn" x="724" y="10" width="172" height="32" rx="6"/><text class="app-text" x="810" y="31" text-anchor="middle">Remplacer l'original</text>
+          <rect class="app-accent" x="904" y="10" width="200" height="32" rx="6"/><text class="app-on-accent" x="1004" y="31" text-anchor="middle" font-weight="600">Enregistrer une copie</text>
+        </g>
+        <!-- Image et cadre de rognage -->
+        <rect class="app-canvas" y="53" width="880" height="507"/>
+        <g clip-path="url(#image)">
+          <rect x="60" y="96" width="760" height="428" fill="url(#ciel)"/>
+          <circle cx="520" cy="372" r="58" fill="#FFD08A"/>
+          <path d="M60 430 L180 330 L270 400 L390 300 L520 410 L640 320 L820 440 L820 524 L60 524Z" fill="#3B2350"/>
+          <path d="M60 470 L210 410 L340 460 L470 400 L610 470 L740 420 L820 460 L820 524 L60 524Z" fill="#1E1530"/>
+          <path d="M60 96 H820 V524 H60Z M215 128 V500 H711 V128Z" fill="#000" fill-opacity="0.55" fill-rule="evenodd"/>
+        </g>
+        <rect x="215" y="128" width="496" height="372" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+        <g stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="1">
+          <line x1="380.3" y1="128" x2="380.3" y2="500"/><line x1="545.7" y1="128" x2="545.7" y2="500"/>
+          <line x1="215" y1="252" x2="711" y2="252"/><line x1="215" y1="376" x2="711" y2="376"/>
+        </g>
+        <g fill="#FFFFFF">
+          <rect x="209" y="122" width="14" height="14" rx="3"/><rect x="703" y="122" width="14" height="14" rx="3"/>
+          <rect x="209" y="492" width="14" height="14" rx="3"/><rect x="703" y="492" width="14" height="14" rx="3"/>
+        </g>
+        <rect x="223" y="136" width="128" height="24" rx="6" fill="#1F1F1F"/>
+        <text x="287" y="152.5" text-anchor="middle" font-size="12" fill="#FFFFFF">4:3 · 1440 × 1080</text>
+        <!-- Panneau de droite : formats -->
+        <rect class="app-border" x="880" y="53" width="1" height="507"/>
+        <rect class="app-bar" x="881" y="53" width="239" height="507"/>
+        <text class="app-text" x="900" y="88" font-size="14" font-weight="600">Rogner</text>
+        <g font-size="13">
+          <text class="app-text" x="914" y="128">Aucun</text><text class="app-sub" x="1092" y="128" text-anchor="end" font-size="11">Échap</text>
+          <text class="app-text" x="914" y="166">Libre</text><text class="app-sub" x="1092" y="166" text-anchor="end" font-size="11">1</text>
+          <text class="app-text" x="914" y="204">Original</text><text class="app-sub" x="1092" y="204" text-anchor="end" font-size="11">2</text>
+          <text class="app-text" x="914" y="242">16:9</text><text class="app-sub" x="1092" y="242" text-anchor="end" font-size="11">3</text>
+          <text class="app-text" x="914" y="280">9:16</text><text class="app-sub" x="1092" y="280" text-anchor="end" font-size="11">4</text>
+          <rect class="app-sel" x="892" y="296" width="216" height="34" rx="6"/>
+          <rect class="app-accent" x="894" y="305" width="3" height="16" rx="1.5"/>
+          <text class="app-text" x="914" y="318" font-weight="600">4:3</text><text class="app-sub" x="1092" y="318" text-anchor="end" font-size="11">5</text>
+          <text class="app-text" x="914" y="356">3:4</text><text class="app-sub" x="1092" y="356" text-anchor="end" font-size="11">6</text>
+          <text class="app-text" x="914" y="394">1:1</text><text class="app-sub" x="1092" y="394" text-anchor="end" font-size="11">7</text>
+          <text class="app-text" x="914" y="432">32:9</text><text class="app-sub" x="1092" y="432" text-anchor="end" font-size="11">8</text>
+        </g>
+        <!-- Frise du bas -->
+        <rect class="app-border" y="560" width="1120" height="1"/>
+        <rect class="app-bar" y="561" width="1120" height="139"/>
+        <circle class="app-btn" cx="44" cy="630" r="22"/>
+        <path class="app-text" d="M38 619 L54 630 L38 641Z"/>
+        <rect x="84" y="602" width="820" height="56" rx="6" fill="url(#frise)"/>
+        <rect x="84" y="602" width="170" height="56" fill="#000" fill-opacity="0.55"/>
+        <rect x="694" y="602" width="210" height="56" fill="#000" fill-opacity="0.55"/>
+        <rect x="254" y="600" width="440" height="60" fill="none" class="app-accent-s" stroke-width="2"/>
+        <rect class="app-accent" x="248" y="596" width="10" height="68" rx="3"/>
+        <rect class="app-accent" x="690" y="596" width="10" height="68" rx="3"/>
+        <rect x="402" y="590" width="2" height="80" fill="#FFFFFF"/>
+        <text class="app-text" x="1100" y="626" text-anchor="end" font-size="15">0:12 / 1:04</text>
+        <text class="app-sub" x="1100" y="648" text-anchor="end" font-size="12">Sélection 0:13 → 0:47 · 34 s</text>
+      </svg>
+      <figcaption>Aperçu : une vidéo ouverte, rognée en 4:3, avec le début et la fin choisis sur la frise.</figcaption>
+    </figure>
+  </section>
+
+  <!-- Les trois choses que fait MediaEater -->
+  <section class="v-duo" aria-label="Ce que fait MediaEater">
+    <article class="v-tile">
+      <h2>Couper</h2>
+      <p>Fais glisser les deux poignées de la frise, ou place-toi au bon endroit et appuie sur
+        <kbd>I</kbd> et <kbd>O</kbd>. Coupe rapide sans perte, ou à l'image près.</p>
+      <ul class="v-tile__tags"><li>Sans réencodage</li><li>À l'image près</li></ul>
+    </article>
+    <article class="v-tile">
+      <h2>Rogner</h2>
+      <p>Trace un cadre sur l'image ou choisis un format : 16:9 pour YouTube, 9:16 pour les stories,
+        1:1 pour un carré. Marche aussi sur les photos et les GIF animés.</p>
+      <ul class="v-tile__tags"><li>Vidéos</li><li>Photos</li><li>GIF, WebP animés</li></ul>
+    </article>
+    <article class="v-tile">
+      <h2>Compresser</h2>
+      <p>Choisis une taille, 10, 25 ou 50 Mo, et MediaEater règle tout seul la résolution et la
+        fluidité. Il te dit si la qualité tient, ou découpe en plusieurs fichiers.</p>
+      <ul class="v-tile__tags"><li>Discord</li><li>WhatsApp</li><li>H.264 ou H.265</li></ul>
+    </article>
+  </section>
+
+  <!-- Le message principal, en une ligne -->
+  <section class="v-why">
+    <p><strong>Pourquoi MediaEater ?</strong> Pour raccourcir une vidéo ou la faire passer sous
+      10 Mo, pas besoin d'ouvrir un logiciel de montage ni de l'envoyer sur un site inconnu.
+      Clic droit, deux réglages, c'est enregistré à côté de l'original.</p>
+  </section>
+
+  <!-- Installation en trois étapes -->
+  <section class="v-steps" id="installer" aria-labelledby="installerTitre">
+    <h2 id="installerTitre">Installer en trois étapes</h2>
+    <ol>
+      <li><span>Installe <a href="https://www.python.org/downloads/" target="_blank" rel="noopener">Python 3<span class="sr"> (nouvel onglet)</span></a>
+        si ce n'est pas déjà fait, en cochant <strong>« Add Python to PATH »</strong>.</span></li>
+      <li><span><a href="/MediaEater.zip" download>Télécharge MediaEater</a>, décompresse le dossier
+        où tu veux le garder, puis double-clique sur <strong>mediaeater.pyw</strong>.</span></li>
+      <li><span>C'est prêt : clic droit sur une vidéo ou une photo, <strong>Ouvrir avec → MediaEater</strong>.
+        Tu peux aussi glisser un fichier sur la fenêtre.</span></li>
+    </ol>
+    <p class="v-note">Au premier lancement, MediaEater installe tout seul ce dont il a besoin (Pillow et
+      ffmpeg, environ une minute). Il ne s'ajoute qu'à ton menu clic droit, et tu peux l'en retirer
+      depuis son menu <strong>⋯</strong>.</p>
+    <ul class="v-keys" aria-label="Raccourcis principaux">
+      <li><kbd>Espace</kbd> lecture</li>
+      <li><kbd>I</kbd> <kbd>O</kbd> début et fin</li>
+      <li><kbd>R</kbd> rogner</li>
+      <li><kbd>Ctrl</kbd>+<kbd>E</kbd> compresser</li>
+      <li><kbd>Ctrl</kbd>+<kbd>S</kbd> enregistrer une copie</li>
+    </ul>
+  </section>
+
+  <!-- Téléchargement -->
+  <section class="v-get" id="telecharger" aria-labelledby="telechargerTitre">
+    <h2 id="telechargerTitre">Télécharger MediaEater</h2>
+    <ul class="v-rows">
+      <li><span class="v-rows__os"><svg class="os-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 5.1 10.4 4v7.1H3zm8.3-1.2L21 2.5v8.6h-9.7zM3 12.1h7.4v7.1L3 18.1zm8.3 0H21v8.6l-9.7-1.4z"/></svg>Windows 10 et 11 (dossier .zip, code source compris)</span><a class="btn btn--ghost btn--sm" href="/MediaEater.zip" download>Télécharger</a></li>
+      <li><span>Python 3, à installer une fois avant MediaEater</span><a class="btn btn--ghost btn--sm" href="https://www.python.org/downloads/" target="_blank" rel="noopener">python.org</a></li>
+    </ul>
+    <p class="v-note">Le dossier contient l'appli (<code>mediaeater.pyw</code>), son icône, le mode
+      d'emploi complet et la licence. Pas d'installeur, pas de .exe opaque : le script se lit en clair.</p>
+  </section>
+
+  <!-- Questions -->
+  <section class="v-faq" aria-labelledby="questionsTitre">
+    <h2 id="questionsTitre">Questions</h2>
+    <details>
+      <summary>C'est vraiment gratuit ?</summary>
+      <p>Oui. C'est un logiciel libre (licence AGPL) : pas de version payante, pas de pub, pas de compte.</p>
+    </details>
+    <details>
+      <summary>Mes vidéos sont-elles envoyées quelque part ?</summary>
+      <p>Non. Tout se passe sur ton PC, avec ffmpeg. Le résultat est enregistré à côté de l'original
+        (<code>nom_copie.mp4</code>), ou le remplace si tu le demandes, après confirmation.</p>
+    </details>
+    <details>
+      <summary>Ça marche pour envoyer une vidéo sur Discord ?</summary>
+      <p>C'est fait pour : choisis 10 Mo dans « Compresser » et garde H.264, lu partout. Si la vidéo est
+        trop longue pour rester nette, MediaEater propose de la découper en plusieurs fichiers.</p>
+    </details>
+    <details>
+      <summary>Pourquoi faut-il Python ?</summary>
+      <p>MediaEater est un seul script Python, lisible par tous. Ça évite un installeur et un .exe
+        inconnu : tu vois exactement ce qui tourne sur ton PC.</p>
+    </details>
+    <details>
+      <summary>Et sur Mac ou Linux ?</summary>
+      <p>MediaEater est pensé pour Windows : le clic droit et le thème suivent ceux de Windows. Il n'y a
+        pas de version Mac ou Linux prévue pour l'instant.</p>
+    </details>
+    <details>
+      <summary>Comment le retirer ?</summary>
+      <p>Menu <strong>⋯ → Retirer MediaEater du clic droit Windows</strong>, puis supprime le dossier.
+        Il ne laisse rien d'autre derrière lui. <a href="/legal">Mentions légales</a></p>
+    </details>
+  </section>
+
+</main>
+
+<footer class="app-foot">
+  <a href="/MediaEater.zip" download>Code source</a>
+  <a href="/legal">Mentions légales</a>
+  <a href="/legal#donnees">Données personnelles</a>
+  <a href="mailto:contact@elie.place">Contact</a>
+</footer>
+<p class="app-foot app-foot--small">Logiciel libre (AGPL) · Python, Pillow &amp; ffmpeg · sans cookie</p>
+</body>
+</html>

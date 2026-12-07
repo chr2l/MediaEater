@@ -179,6 +179,7 @@ Rule of thumb in H.264 under 20 MB while staying sharp and smooth (720p60): abou
 | `mediaeater.pyw` | L'application (Python, Tkinter, Pillow, ffmpeg via `imageio-ffmpeg`) · The app |
 | `mediaeater.ico` | Icône, à garder à côté du script · Icon, keep it next to the script |
 | `requirements.txt` | Dépendances, installées toutes seules au 1er lancement · Dependencies, auto-installed on first run |
+| `vitrine/` | Page de présentation publiée sur [mediaeater.elie.place](https://mediaeater.elie.place) (Cloudflare Pages, build : `python3 vitrine/construire.py`) · Showcase page |
 
 `MediaEater.exe` n'est pas dans le dépôt : c'est un petit lanceur recompilé sur chaque PC au premier lancement (avec le compilateur C# de Windows) pour donner un nom et une icône propres dans le clic droit. Il contient les chemins locaux du PC, il ne faut donc pas le partager.
 
