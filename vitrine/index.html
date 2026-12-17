@@ -21,6 +21,7 @@
 <link rel="stylesheet" href="/static/vitrine.css?v={{v}}">
 </head>
 <body>
+<!--email_off-->
 <a class="skip" href="#haut">Aller au contenu</a>
 
 <!-- Page courte, façon page produit, sur le modèle de la vitrine de MediaVior :
@@ -134,8 +135,9 @@
     <article class="v-tile">
       <h2>Rogner</h2>
       <p>Trace un cadre sur l'image ou choisis un format : 16:9 pour YouTube, 9:16 pour les stories,
-        1:1 pour un carré. Marche aussi sur les photos et les GIF animés.</p>
-      <ul class="v-tile__tags"><li>Vidéos</li><li>Photos</li><li>GIF, WebP animés</li></ul>
+        1:1 pour un carré. Les bandes noires sont repérées toutes seules, et un quart de tour remet
+        une vidéo filmée de travers à l'endroit.</p>
+      <ul class="v-tile__tags"><li>Vidéos</li><li>Photos</li><li>Bandes noires</li><li>Pivoter</li></ul>
     </article>
     <article class="v-tile">
       <h2>Compresser</h2>
@@ -170,6 +172,7 @@
       <li><kbd>Espace</kbd> lecture</li>
       <li><kbd>I</kbd> <kbd>O</kbd> début et fin</li>
       <li><kbd>R</kbd> rogner</li>
+      <li><kbd>B</kbd> bandes noires</li>
       <li><kbd>Ctrl</kbd>+<kbd>E</kbd> compresser</li>
       <li><kbd>Ctrl</kbd>+<kbd>S</kbd> enregistrer une copie</li>
     </ul>
@@ -229,5 +232,6 @@
   <a href="mailto:contact@elie.place">Contact</a>
 </footer>
 <p class="app-foot app-foot--small">Logiciel libre (AGPL) · Python, Pillow &amp; ffmpeg · sans cookie</p>
+<!--email_on-->
 </body>
 </html>
