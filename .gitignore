@@ -12,3 +12,14 @@ __pycache__/
 
 # Vitrine construite (vitrine/construire.py)
 _site/
+
+# Environnements virtuels
+.venv/
+venv/
+
+# Éditeurs et systèmes
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store
