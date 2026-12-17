@@ -1,12 +1,12 @@
-"""MediaEater — édition rapide de vidéos et de photos : couper, rogner, compresser.
+"""MediaEater — édition rapide de vidéos, de photos et de fichiers audio : couper, rogner, compresser.
 
 Usage : double-cliquez sur mediaeater.pyw une fois : MediaEater s'ajoute au clic droit de Windows
         (Ouvrir avec ➜ MediaEater, et « Éditer avec MediaEater » via Maj + clic droit).
 Raccourcis :
-  Espace            lecture / pause (dans la sélection)
+  Espace            lecture / pause (dans la sélection ; avec le son pour un fichier audio)
   ← / →             -1 s / +1 s   (Maj : image par image, Ctrl : 10 s)
   I / O             début / fin de la sélection à la position actuelle
-  Début / Fin       aller au début / à la fin de la vidéo
+  Début / Fin       aller au début / à la fin de la vidéo ou du son
   R (ou C)          rogner (afficher le cadre)      Échap : annuler le rognage
   Ctrl+R            pivoter de 90° à droite         Ctrl+Maj+R : à gauche
   B                 rogner les bandes noires détectées
@@ -17,6 +17,8 @@ Raccourcis :
 """
 import os
 import re
+import array
+import atexit
 import sys
 import math
 import tempfile
@@ -82,11 +84,11 @@ def _install_deps():
 
 
 try:
-    from PIL import Image, ImageTk, ImageOps, ImageEnhance, ImageSequence
+    from PIL import Image, ImageTk, ImageOps, ImageEnhance, ImageSequence, ImageDraw
     import imageio_ffmpeg
 except ImportError:
     _install_deps()
-    from PIL import Image, ImageTk, ImageOps, ImageEnhance, ImageSequence
+    from PIL import Image, ImageTk, ImageOps, ImageEnhance, ImageSequence, ImageDraw
     import imageio_ffmpeg
 
 FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
@@ -95,7 +97,10 @@ APP_NAME = "MediaEater"
 IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff", ".gif"}
 VIDEO_EXT = {".mp4", ".mkv", ".mov", ".avi", ".wmv", ".webm", ".m4v", ".mpg", ".mpeg",
              ".ts", ".mts", ".m2ts", ".flv", ".3gp"}
-FILETYPES = [("Vidéos et photos", " ".join("*" + e for e in sorted(VIDEO_EXT | IMAGE_EXT))),
+AUDIO_EXT = {".mp3", ".wav", ".flac", ".ogg", ".oga", ".opus", ".m4a", ".aac", ".wma",
+             ".aif", ".aiff", ".ac3", ".amr", ".mka"}
+MEDIA_EXT = VIDEO_EXT | IMAGE_EXT | AUDIO_EXT
+FILETYPES = [("Vidéos, photos et audio", " ".join("*" + e for e in sorted(MEDIA_EXT))),
              ("Tous les fichiers", "*.*")]
 FORMATS = [("none", "Aucun", None), ("free", "Libre", None), ("orig", "Original", None),
            ("16:9", "16:9", 16 / 9), ("9:16", "9:16", 9 / 16), ("4:3", "4:3", 4 / 3),
@@ -106,6 +111,7 @@ FORMAT_RATIO = {k: r for k, _l, r in FORMATS}
 IC_OPEN, IC_CROP, IC_ROTATE, IC_MUTE, IC_MORE = "", "", "", "", ""
 IC_SAVE, IC_COPY, IC_PLAY, IC_PAUSE, IC_DOWN = "", "", "", "", ""
 IC_CHECK, IC_INFO, IC_SEND, IC_WARN = "", "", "", ""
+IC_AUDIO = "\ue8d6"  # note de musique
 
 
 # ----------------------------------------------------------------- thème Windows
@@ -347,7 +353,7 @@ class FormatItem(tk.Canvas):
 
 
 # ----------------------------------------------------------------- intégration Windows (clic droit)
-SHELL_VERSION = "3"
+SHELL_VERSION = "4"
 LAUNCHER_CS = r"""
 using System; using System.Diagnostics; using System.Reflection; using System.Text; using System.Windows.Forms;
 [assembly: AssemblyTitle("MediaEater")] [assembly: AssemblyProduct("MediaEater")]
@@ -467,11 +473,11 @@ def install_shell():
     for t in ("video", "image"):
         _reg_deltree(rf"SystemFileAssociations\{t}\shell\DecoupeVideo")
     _reg_deltree("DecoupeVideo.Fichier")
-    exts = sorted(VIDEO_EXT | IMAGE_EXT)
+    exts = sorted(MEDIA_EXT)
     for x in exts:
         _reg_delvalue(rf"{x}\OpenWithProgids", "DecoupeVideo.Fichier")
     # menu classique (Maj + clic droit)
-    for t in ("video", "image"):
+    for t in ("video", "image", "audio"):
         _reg_set(rf"SystemFileAssociations\{t}\shell\MediaEater", {"": "Éditer avec MediaEater", "Icon": icon})
         _reg_set(rf"SystemFileAssociations\{t}\shell\MediaEater\command", {"": cmd})
     # Ouvrir avec (visible dans le menu Windows 11)
@@ -490,12 +496,12 @@ def install_shell():
 
 
 def uninstall_shell():
-    for t in ("video", "image"):
+    for t in ("video", "image", "audio"):
         for n in ("MediaEater", "DecoupeVideo"):
             _reg_deltree(rf"SystemFileAssociations\{t}\shell\{n}")
     for n in ("MediaEater", "DecoupeVideo"):
         _reg_deltree(f"{n}.Fichier")
-        for x in VIDEO_EXT | IMAGE_EXT:
+        for x in MEDIA_EXT:
             _reg_delvalue(rf"{x}\OpenWithProgids", f"{n}.Fichier")
     _reg_deltree(r"Applications\MediaEater.exe")
     _shell_notify()
@@ -514,10 +520,23 @@ def probe(path):
                        text=True, encoding="utf-8", errors="replace", creationflags=NOWIN)
     err = r.stderr
     m = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", err)
-    v = re.search(r"Stream #.*?Video:.*?, (\d{2,5})x(\d{2,5})[ ,\[]", err)
-    if not m or not v:
-        raise ValueError("Ce fichier ne semble pas être une vidéo lisible.")
+    # une pochette d'album (« attached pic ») n'est pas une vraie piste vidéo
+    v = next((x for line in err.splitlines() if "attached pic" not in line
+              for x in [re.search(r"Stream #.*?Video:.*?, (\d{2,5})x(\d{2,5})[ ,\[]", line)] if x), None)
+    a = next((line for line in err.splitlines() if re.search(r"Stream #.*?Audio:", line)), None)
+    if not m or not (v or a):
+        raise ValueError("Ce fichier ne semble pas être une vidéo ni un fichier audio lisible.")
     dur = int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3))
+    kbps = int(br.group(1)) if (br := re.search(r"bitrate:\s*(\d+) kb/s", err)) else 0
+    if not v:
+        if dur <= 0:
+            raise ValueError("Ce fichier audio semble vide.")
+        codec = re.search(r"Audio: (\w+)", a)
+        hz = re.search(r"(\d+) Hz", a)
+        ch = re.search(r"\d+ Hz, ([^,]+)", a)
+        return {"duration": dur, "w": 0, "h": 0, "fps": 25.0, "audio": True, "image": False,
+                "audio_only": True, "kbps": kbps, "codec": codec.group(1) if codec else "",
+                "hz": int(hz.group(1)) if hz else 0, "channels": ch.group(1).strip() if ch else ""}
     w, h = int(v.group(1)), int(v.group(2))
     rot = re.search(r"rotation of (-?\d+(?:\.\d+)?) degrees", err) or \
         re.search(r"rotate\s*:\s*(-?\d+)", err)
@@ -525,8 +544,7 @@ def probe(path):
         w, h = h, w
     f = re.search(r"(\d+(?:\.\d+)?) fps", err)
     return {"duration": dur, "w": w, "h": h, "fps": (float(f.group(1)) if f else 25.0) or 25.0,
-            "audio": "Audio:" in err, "image": False,
-            "kbps": int(br.group(1)) if (br := re.search(r"bitrate:\s*(\d+) kb/s", err)) else 0}
+            "audio": a is not None, "image": False, "kbps": kbps}
 
 
 def rot_filter(rot):
@@ -608,6 +626,117 @@ class Player:
             pass
 
 
+# ----------------------------------------------------------------- audio
+def audio_peaks(path, dur, n=2000):
+    """Enveloppe du son : (jusqu'à n valeurs entre 0 et 1, durée réelle décodée en secondes).
+    La durée annoncée par ffmpeg n'est qu'une estimation pour certains MP3 : on la corrige ici."""
+    rate = int(min(8000, max(100, 3_000_000 / max(dur, 1))))  # ~3 millions d'échantillons au plus
+    out = subprocess.run([FFMPEG, "-v", "error", "-i", path, "-map", "0:a:0", "-ac", "1", "-ar", str(rate),
+                          "-f", "s16le", "-acodec", "pcm_s16le", "-"], capture_output=True,
+                         creationflags=NOWIN).stdout
+    data = array.array("h")
+    data.frombytes(out[: len(out) // 2 * 2])
+    if sys.byteorder == "big":
+        data.byteswap()
+    if not data:
+        return [], 0.0
+    real = len(data) / rate
+    n = min(n, len(data))
+    step = len(data) / n
+    peaks = []
+    for i in range(n):
+        seg = data[int(i * step): max(int((i + 1) * step), int(i * step) + 1)]
+        peaks.append(max(max(seg), -min(seg)) / 32768)
+    top = max(peaks) or 1.0
+    return [p / top for p in peaks], real
+
+
+def wave_image(peaks, w, h, fg, bg):
+    """Forme d'onde (miroir haut / bas) dessinée dans une image w × h."""
+    img = Image.new("RGB", (max(1, w), max(1, h)), bg)
+    if not peaks:
+        return img
+    d, n, mid = ImageDraw.Draw(img), len(peaks), (h - 1) / 2
+    for x in range(w):
+        i0 = x * n // w
+        p = max(peaks[i0:max(i0 + 1, (x + 1) * n // w)])
+        half = max(0.5, p * (h / 2 - 1))
+        d.line([(x, mid - half), (x, mid + half)], fill=fg)
+    return img
+
+
+def prepare_wav(path):
+    """Copie WAV temporaire du son, pour l'écouter avec le lecteur intégré de Windows (MCI)."""
+    fd, wav = tempfile.mkstemp(prefix="mediaeater_", suffix=".wav")
+    os.close(fd)
+    r = subprocess.run([FFMPEG, "-y", "-v", "error", "-i", path, "-map", "0:a:0", "-ac", "2", "-ar", "44100",
+                        "-c:a", "pcm_s16le", wav], capture_output=True, creationflags=NOWIN)
+    if r.returncode != 0 or os.path.getsize(wav) <= 44:
+        try:
+            os.remove(wav)
+        except OSError:
+            pass
+        return None
+    return wav
+
+
+def _mci(cmd):
+    import ctypes
+    winmm = ctypes.windll.winmm
+    err = winmm.mciSendStringW(cmd, None, 0, None)
+    if err:
+        buf = ctypes.create_unicode_buffer(256)
+        winmm.mciGetErrorStringW(err, buf, 256)
+        raise RuntimeError(buf.value or f"erreur MCI {err}")
+
+
+class AudioPlayer:
+    """Lecture d'un fichier audio, avec le son sous Windows (MCI, sans dépendance).
+    La position affichée suit l'horloge ; sans WAV prêt (ou hors Windows), la lecture est muette."""
+    _count = 0
+
+    def __init__(self, wav, t0, until, dur, out_q):
+        self.t0, self.q, self.stopped, self.alias, self.error = t0, out_q, False, None, None
+        self.end = dur if until is None else min(until, dur)
+        if wav and os.name == "nt" and self.end - t0 > 0.02:
+            AudioPlayer._count += 1
+            alias = f"mediaeater{AudioPlayer._count}"
+            try:
+                _mci(f'open "{wav}" type waveaudio alias {alias}')
+                self.alias = alias
+                _mci(f"set {alias} time format milliseconds")
+                to = f" to {int(self.end * 1000)}" if until is not None and until < dur - 0.05 else ""
+                _mci(f"play {alias} from {int(t0 * 1000)}{to}")
+            except Exception as ex:
+                self.error = str(ex)
+                self._close()
+        self.start = time.perf_counter()
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def _run(self):
+        while not self.stopped:
+            t = self.t0 + time.perf_counter() - self.start
+            if t >= self.end:
+                self.q.put(("frame", None, self.end, self))
+                self.q.put(("eof", None, None, self))
+                return
+            self.q.put(("frame", None, t, self))
+            time.sleep(0.03)
+
+    def _close(self):
+        if self.alias:
+            alias, self.alias = self.alias, None
+            for cmd in (f"stop {alias}", f"close {alias}"):
+                try:
+                    _mci(cmd)
+                except Exception:
+                    pass
+
+    def stop(self):
+        self.stopped = True
+        self._close()
+
+
 def replace_file(src, dst):
     for _ in range(20):
         try:
@@ -659,6 +788,13 @@ class App:
         self.cdialog = None  # fenêtre Compresser ouverte
         self.rot = 0  # rotation demandée (0, 90, 180, 270, sens horaire)
         self.borders = None  # zone utile hors bandes noires (x, y, w, h), si détectée
+        self.wave = None  # forme d'onde d'un fichier audio (liste de pics entre 0 et 1)
+        self.wav = None  # copie WAV temporaire pour écouter un fichier audio (Windows)
+        self.wav_failed = False
+        self._pending_play = None  # lecture demandée avant que le son soit prêt
+        self._load_id = 0
+        self.tk_wave = None
+        atexit.register(self._drop_wav)
 
         root.title(APP_NAME)
         root.configure(bg=T["win"])
@@ -748,16 +884,17 @@ class App:
         self.trim.bind("<ButtonRelease-1>", lambda e: setattr(self, "_tdrag", None))
 
     def _set_mode(self, kind):
-        """kind : None (rien d'ouvert), 'video' ou 'image'."""
+        """kind : None (rien d'ouvert), 'video', 'image' ou 'audio'."""
         for w in (self.bottom, self.bsep, self.btn_rot, self.btn_mute, self.btn_comp, self.sep2, self.side, self.sidesep):
             w.pack_forget()
-        if kind:
+        if kind in ("video", "image"):
             self.btn_rot.pack(side="left", padx=(4, 0))
             self.side.pack(side="right", fill="y", before=self.canvas)
             self.sidesep.pack(side="right", fill="y", before=self.canvas)
-        if kind == "video":
+        if kind in ("video", "audio"):
             self.bottom.pack(fill="x", side="bottom", before=self.mid)
             self.bsep.pack(fill="x", side="bottom", before=self.mid)
+        if kind == "video":
             self.btn_mute.pack(side="left", padx=(4, 0))
             self.sep2.pack(side="right", padx=8)
             self.btn_comp.pack(side="right")
@@ -824,8 +961,9 @@ class App:
         m = self._menu()
         m.add_command(label="Ouvrir…    Ctrl+O", command=self.open_dialog)
         m.add_separator()
-        m.add_checkbutton(label="Coupe vidéo précise (ré-encodage, plus lent)", variable=self.precise)
-        m.add_separator()
+        if not self._is_audio():
+            m.add_checkbutton(label="Coupe vidéo précise (ré-encodage, plus lent)", variable=self.precise)
+            m.add_separator()
         m.add_command(label="Raccourcis clavier", command=lambda: messagebox.showinfo(APP_NAME, __doc__.split("Raccourcis :")[1]))
         m.add_separator()
         if os.name == "nt":
@@ -836,7 +974,7 @@ class App:
         self._popup(m, self.btn_more)
 
     def on_drop(self, files):
-        ok = [f for f in files if os.path.splitext(f)[1].lower() in VIDEO_EXT | IMAGE_EXT]
+        ok = [f for f in files if os.path.splitext(f)[1].lower() in MEDIA_EXT]
         if not ok:
             self.show_toast("Format non pris en charge", icon=IC_INFO)
         elif self.exporting:
@@ -873,7 +1011,7 @@ class App:
         if self.exporting:
             self.show_toast("Attendez la fin de l'enregistrement en cours", icon=IC_INFO)
             return
-        p = filedialog.askopenfilename(title="Ouvrir une vidéo ou une photo", filetypes=FILETYPES,
+        p = filedialog.askopenfilename(title="Ouvrir une vidéo, une photo ou un fichier audio", filetypes=FILETYPES,
                                        initialdir=os.path.dirname(self.path) if self.path else None)
         if p:
             self.load(p)
@@ -892,6 +1030,9 @@ class App:
         except Exception as ex:
             messagebox.showerror(APP_NAME, f"{os.path.basename(path)}\n\n{ex}")
             return
+        self._drop_wav()
+        self._load_id += 1
+        self.wave, self.wav_failed, self.tk_wave = None, False, None
         self.path, self.info, self.photo = path, info, photo
         self.a, self.b, self.pos = 0.0, info["duration"], 0.0
         self.crop, self.crop_on, self.img, self.fmt = None, False, None, "none"
@@ -900,11 +1041,16 @@ class App:
         self.thumbs, self._strip = [], None
         self._update_side()
         self.root.title(f"{os.path.basename(path)} — {APP_NAME}")
-        self._set_mode("image" if is_img else "video")
+        audio = info.get("audio_only", False)
+        self._set_mode("image" if is_img else "audio" if audio else "video")
         self.root.update_idletasks()
         self._compute_disp()
         if is_img:
             self._show_photo()
+        elif audio:
+            threading.Thread(target=self._audio_worker, args=(path, info, self._load_id), daemon=True).start()
+            self._refresh()
+            self._redraw()
         else:
             threading.Thread(target=self._thumbs_worker, args=(path, info, 0), daemon=True).start()
             self._refresh()
@@ -915,6 +1061,8 @@ class App:
     def _start_detect(self):
         self.borders = None
         self.btn_borders.pack_forget()
+        if self._is_audio():
+            return
         key, info = (self.path, self.rot), self.info
         photo = self.photo
 
@@ -955,6 +1103,89 @@ class App:
         best = min(edges, key=lambda e: abs(e - v), default=None)
         return best if best is not None and abs(best - v) <= tol else v
 
+    # ------------------------------------------------------------ audio
+    def _is_audio(self):
+        return bool(self.info and self.info.get("audio_only"))
+
+    def _audio_worker(self, path, info, load_id):
+        """Forme d'onde d'abord (affichage), puis copie WAV pour l'écoute sous Windows."""
+        key = (path, load_id)
+        try:
+            peaks, real = audio_peaks(path, info["duration"])
+        except Exception:
+            peaks, real = [], 0.0
+        self.q.put(("wave", peaks, real, key))
+        if os.name == "nt":
+            try:
+                wav = prepare_wav(path)
+            except Exception:
+                wav = None
+            self.q.put(("wav", wav, None, key))
+
+    def _wave_ready(self, peaks, real):
+        self.wave, self._strip = peaks, None
+        old = self.info["duration"]
+        if real > 0.1 and abs(real - old) > 0.3:  # durée estimée par ffmpeg : on prend la vraie
+            self.stop()
+            self.info = dict(self.info, duration=real)
+            if self.b >= old - 0.01 or self.b > real:
+                self.b = real
+            self.a = max(0.0, min(self.a, self.b - 0.1))
+            self.pos = min(self.pos, real)
+        self._refresh()
+        self._redraw()
+
+    def _wav_ready(self, wav, key):
+        if key != (self.path, self._load_id):  # fichier changé entre-temps : copie inutile
+            if wav:
+                try:
+                    os.remove(wav)
+                except OSError:
+                    pass
+            return
+        self.wav, self.wav_failed = wav, wav is None
+        pending, self._pending_play = self._pending_play, None
+        if pending:
+            self.hide_toast()
+            self.play_from(*pending)
+
+    def _drop_wav(self):
+        """Ferme la lecture et supprime la copie WAV temporaire."""
+        if isinstance(self.player, AudioPlayer):
+            self.player.stop()
+        wav, self.wav = self.wav, None
+        if wav:
+            try:
+                os.remove(wav)
+            except OSError:
+                pass
+
+    def _draw_audio_view(self):
+        """Aperçu d'un fichier audio : icône, nom, caractéristiques et forme d'onde."""
+        c, i = self.canvas, self.info
+        cw, ch = c.winfo_width(), c.winfo_height()
+        details = [os.path.splitext(self.path)[1].lstrip(".").upper()]
+        if i.get("kbps"):
+            details.append(f"{i['kbps']} kb/s")
+        if i.get("hz"):
+            details.append(f"{i['hz'] / 1000:g} kHz".replace(".", ","))
+        if i.get("channels"):
+            details.append({"stereo": "stéréo"}.get(i["channels"], i["channels"]))
+        details.append(tfmt(i["duration"]))
+        y = max(40, ch * 0.2)
+        c.create_text(cw / 2, y, text=IC_AUDIO, font=F["icon_xl"], fill=T["accent"])
+        c.create_text(cw / 2, y + 56, text=os.path.basename(self.path), font=F["big"], fill=T["text"])
+        c.create_text(cw / 2, y + 82, text=" · ".join(details), font=F["small"], fill=T["sub"])
+        top = y + 112
+        w, h = int(cw - 4 * self.MARGIN), int(min(160, ch - top - 90))
+        if w < 40 or h < 30:
+            return
+        if self.wave is None:
+            c.create_text(cw / 2, top + h / 2, text="Analyse du son…", font=F["small"], fill=T["sub"])
+            return
+        self.tk_wave = ImageTk.PhotoImage(wave_image(self.wave, w, h, T["accent"], T["canvas"]))
+        c.create_image((cw - w) // 2, top, anchor="nw", image=self.tk_wave)
+
     def _thumbs_worker(self, path, info, rot):
         h = 40
         w = max(24, min(160, round(h * info["w"] / info["h"])))
@@ -972,7 +1203,7 @@ class App:
 
     def rotate(self, deg):
         """Pivote de 90° (deg = 90 : à droite, -90 : à gauche). Le cadre de rognage suit l'image."""
-        if not self.info or self.exporting:
+        if not self.info or self.exporting or self._is_audio():
             return
         was_playing = self.player is not None
         self.stop()
@@ -1004,7 +1235,7 @@ class App:
 
     # ------------------------------------------------------------ affichage
     def _compute_disp(self):
-        if not self.info:
+        if not self.info or self._is_audio():
             return
         cw, ch = max(self.canvas.winfo_width(), 80), max(self.canvas.winfo_height(), 80)
         vw, vh = self.info["w"], self.info["h"]
@@ -1016,7 +1247,7 @@ class App:
         self.disp = ((cw - dw) // 2, (ch - dh) // 2, dw, dh, dw / vw)
 
     def _on_resize(self):
-        if not self.info:
+        if not self.info or self._is_audio():
             self._redraw()
             return
         old = self.disp[2:4]
@@ -1060,9 +1291,13 @@ class App:
         cw, ch = c.winfo_width(), c.winfo_height()
         if not self.info:
             c.create_text(cw / 2, ch / 2 - 36, text=IC_CROP, font=F["icon_xl"], fill=T["sub"])
-            c.create_text(cw / 2, ch / 2 + 24, text="Ouvrez une vidéo ou une photo", font=F["big"], fill=T["text"])
+            c.create_text(cw / 2, ch / 2 + 24, text="Ouvrez une vidéo, une photo ou un fichier audio", font=F["big"], fill=T["text"])
             c.create_text(cw / 2, ch / 2 + 50, text="Glissez un fichier ici, cliquez, ou clic droit sur un fichier ➜ Ouvrir avec ➜ MediaEater",
                           font=F["small"], fill=T["sub"])
+            self._draw_overlay()
+            return
+        if self._is_audio():
+            self._draw_audio_view()
             self._draw_overlay()
             return
         if self.tk_full is None:
@@ -1187,13 +1422,16 @@ class App:
         y0, y1, P = 12, 52, self.TPAD
         tw = max(1, W - 2 * P)
         xa, xb, xp = self._tx(self.a), self._tx(self.b), self._tx(self.pos)
-        if self.thumbs:
+        if self.thumbs or (self._is_audio() and self.wave):
             if self._strip is None or self._strip[0].width != tw:
-                th = self.thumbs[0]
-                n = max(1, math.ceil(tw / th.width))
-                strip = Image.new("RGB", (tw, y1 - y0), T["track"])
-                for i in range(n):
-                    strip.paste(self.thumbs[min(len(self.thumbs) - 1, i * len(self.thumbs) // n)], (i * th.width, 0))
+                if self._is_audio():
+                    strip = wave_image(self.wave, tw, y1 - y0, T["accent"], T["track"])
+                else:
+                    th = self.thumbs[0]
+                    n = max(1, math.ceil(tw / th.width))
+                    strip = Image.new("RGB", (tw, y1 - y0), T["track"])
+                    for i in range(n):
+                        strip.paste(self.thumbs[min(len(self.thumbs) - 1, i * len(self.thumbs) // n)], (i * th.width, 0))
                 self._strip = (strip, ImageEnhance.Brightness(strip).enhance(0.35))
             strip, dim = self._strip
             comp = dim.copy()
@@ -1258,6 +1496,8 @@ class App:
         if was_playing:
             self.play_from(t, self.b if self.a <= t < self.b else None)
             return
+        if self._is_audio():
+            return
         _, _, dw, dh, _ = self.disp
         self._seek_req = (self.path, t, dw, dh, self.rot)
         self._seek_evt.set()
@@ -1301,13 +1541,18 @@ class App:
                     self._compress_done(*img)
                 elif kind == "borders" and src == (self.path, self.rot):
                     self._borders_found(img)
+                elif kind == "wave" and src == (self.path, self._load_id):
+                    self._wave_ready(img, t)
+                elif kind == "wav":
+                    self._wav_ready(img, src)
                 elif kind == "drop":
                     self.on_drop(img)
         except queue.Empty:
             pass
         if latest:
             self.pos = latest[1]
-            self._set_image(latest[0])
+            if latest[0] is not None:  # None : lecture audio, seule la position avance
+                self._set_image(latest[0])
             self._refresh()
         self.root.after(15, self._poll)
 
@@ -1315,9 +1560,22 @@ class App:
         if not self.info or self.info["image"]:
             return
         self.stop()
-        _, _, dw, dh, _ = self.disp
-        self.play_until = until
-        self.player = Player(self.path, t, dw, dh, self.q, self.rot)
+        if self._is_audio():
+            if os.name == "nt" and not self.wav and not self.wav_failed:
+                self._pending_play = (t, until)  # le son est encore en préparation
+                self.show_toast("Préparation du son…", icon=IC_AUDIO, ms=0)
+                return
+            self.play_until = until
+            self.player = AudioPlayer(self.wav, t, until, self.info["duration"], self.q)
+            if self.player.error:
+                self.show_toast("Lecture sans le son : " + self.player.error, icon=IC_WARN, ms=6000)
+            elif os.name == "nt" and self.wav_failed:
+                self.show_toast("Lecture sans le son : ce fichier n'a pas pu être préparé pour l'écoute",
+                                icon=IC_WARN, ms=6000)
+        else:
+            _, _, dw, dh, _ = self.disp
+            self.play_until = until
+            self.player = Player(self.path, t, dw, dh, self.q, self.rot)
         self.btn_play.icon = IC_PAUSE
         self.btn_play._draw()
 
@@ -1326,13 +1584,16 @@ class App:
             self.player.stop()
             self.player = None
         self.play_until = None
+        if self._pending_play:
+            self._pending_play = None
+            self.hide_toast()
         self.btn_play.icon = IC_PLAY
         self.btn_play._draw()
 
     def toggle_play(self):
         if not self.info or self.info["image"]:
             return
-        if self.player:
+        if self.player or self._pending_play:
             self.stop()
             return
         t = self.pos if self.a <= self.pos < self.b - 0.05 else self.a
@@ -1359,11 +1620,11 @@ class App:
         return FORMAT_RATIO.get(self.fmt)
 
     def toggle_crop(self):
-        if self.info:
+        if self.info and not self._is_audio():
             self.set_format("none" if self.crop_on else "free")
 
     def set_format(self, key):
-        if not self.info:
+        if not self.info or self._is_audio():
             return
         self.fmt = key
         vw, vh = self.info["w"], self.info["h"]
@@ -1452,7 +1713,7 @@ class App:
     def _c_hover(self, e):
         if not self.info:
             self.canvas.config(cursor="hand2")
-        elif self.crop_on:
+        elif self.crop_on and not self._is_audio():
             self.canvas.config(cursor=self.CURSORS.get(self._hit(e.x, e.y), "crosshair"))
         else:
             self.canvas.config(cursor="")
@@ -1467,6 +1728,8 @@ class App:
             return
         if not self.info:
             self.open_dialog()
+            return
+        if self._is_audio():
             return
         if not self.crop_on:  # tracer directement un cadre sur l'image
             self.fmt, self.crop_on, self.crop = "free", True, None
@@ -1562,12 +1825,16 @@ class App:
             return
         self.stop()
         crop = self._effective_crop()
+        full = self.a <= 0.01 and self.b >= self.info["duration"] - 0.01
         if self.info["image"]:
             if not crop and not self.rot:
                 self.show_toast("Rien à enregistrer : tracez un cadre ou pivotez l'image", icon=IC_INFO)
                 return
+        elif self._is_audio():
+            if full:
+                self.show_toast("Rien à enregistrer : choisissez le début et la fin (touches I et O)", icon=IC_INFO)
+                return
         else:
-            full = self.a <= 0.01 and self.b >= self.info["duration"] - 0.01
             if full and not crop and not self.mute and not self.rot:
                 self.show_toast("Rien à enregistrer : réglez la sélection, le cadre ou la rotation", icon=IC_INFO)
                 return
@@ -1577,6 +1844,8 @@ class App:
             return
         if self.info["image"]:
             self._save_photo(overwrite, crop)
+        elif self._is_audio():
+            self._save_audio(overwrite)
         else:
             self._save_video(overwrite, crop)
 
@@ -1693,6 +1962,31 @@ class App:
         # sous-titres gardés si le conteneur ne change pas ; sinon, ou en cas d'échec, sans eux
         same = ext.lower() == os.path.splitext(src)[1].lower()
         cmds = [build(True), build(False)] if same else [build(False)]
+        self.exporting = True
+        for b in (self.btn_copy, self.btn_over):
+            b.set_enabled(False)
+        self.show_toast("Enregistrement…", progress=0.0, ms=0, icon=IC_SAVE)
+        threading.Thread(target=self._run_ffmpeg, args=(cmds, dur, tmp, final, overwrite, src),
+                         daemon=True).start()
+
+    def _save_audio(self, overwrite):
+        """Coupe le son sans ré-encodage (même format, pochette et tags gardés si possible)."""
+        src = self.path
+        ext = os.path.splitext(src)[1]
+        final = src if overwrite else copy_name(src, ext)
+        folder, name = os.path.split(final)
+        tmp = os.path.join(folder, f"~{os.path.splitext(name)[0]}.tmp{ext}")
+        dur = self.b - self.a
+        head = [FFMPEG, "-y", "-hide_banner", "-v", "error", "-nostats", "-progress", "pipe:1",
+                "-ss", f"{self.a:.3f}", "-i", src, "-t", f"{dur:.3f}", "-map_metadata", "0"]
+        # FLAC copié tel quel garderait l'ancienne durée dans son en-tête : on le ré-encode, sans perte.
+        # Vorbis copié tel quel se cale sur les pages Ogg (jusqu'à 1 s d'écart) : ré-encodage haute qualité.
+        acodec = (["-c:a", "flac"] if ext.lower() == ".flac" else
+                  ["-c:a", "libvorbis", "-q:a", "7"] if self.info.get("codec") == "vorbis" else [])
+        copy = ["-c", "copy"] + acodec + ["-avoid_negative_ts", "make_zero"]
+        cmds = [head + ["-map", "0"] + copy + [tmp],                    # avec la pochette
+                head + ["-map", "0:a:0"] + copy + [tmp],                # sans la pochette
+                head + ["-map", "0:a:0", "-b:a", "256k", tmp]]          # dernier recours : ré-encodage
         self.exporting = True
         for b in (self.btn_copy, self.btn_over):
             b.set_enabled(False)
@@ -1984,7 +2278,7 @@ def _unique(path):
 
 def _compress_methods():
     def compress_dialog(self):
-        if not self.info or self.info["image"] or self.exporting:
+        if not self.info or self.info["image"] or self._is_audio() or self.exporting:
             return
         self.stop()
         if self.b - self.a < 0.5:
