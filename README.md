@@ -2,9 +2,9 @@
 
 **FR** · [EN](#english)
 
-Petit éditeur rapide pour vidéos et photos, intégré au clic droit de Windows : **couper**, **rogner**, **pivoter**, **compresser**.
+Petit éditeur rapide pour vidéos, photos et fichiers audio, intégré au clic droit de Windows : **couper**, **rogner**, **pivoter**, **compresser**.
 
-*A quick video and photo editor built into the Windows right-click menu: trim, crop, rotate, compress.*
+*A quick video, photo and audio editor built into the Windows right-click menu: trim, crop, rotate, compress.*
 
 <p align="center">
   <img src="docs/apercu.svg" width="760" alt="Aperçu de MediaEater : une vidéo ouverte, un cadre 4:3 tracé sur l'image, la frise de sélection en bas · MediaEater preview">
@@ -19,8 +19,10 @@ Petit éditeur rapide pour vidéos et photos, intégré au clic droit de Windows
 - **Pivoter** de 90° à gauche ou à droite.
 - **Compresser** une vidéo sous une taille cible (10, 20, 25, 50 Mo…) pour l'envoyer sur Discord ou WhatsApp, avec découpage en plusieurs fichiers si besoin.
 - **Retirer le son** d'une vidéo (bouton *Sans le son*).
+- **Couper un fichier audio** (MP3, WAV, FLAC, M4A, OGG, Opus, WMA…) : forme d'onde, écoute de la sélection, coupe sans perte de qualité.
 - Un seul fichier Python, **aucune installation manuelle** : les modules s'installent au premier lancement, ffmpeg est fourni par `imageio-ffmpeg`.
 - Ne modifie que le registre de l'utilisateur (pas besoin d'être administrateur), et se retire en un clic.
+- **Mises à jour** : au lancement, MediaEater regarde s'il existe une nouvelle version et propose de l'installer en un clic (désactivable dans le menu ⋯).
 
 ### Sommaire · Contents
 
@@ -41,9 +43,10 @@ Petit éditeur rapide pour vidéos et photos, intégré au clic droit de Windows
 2. Double-cliquez sur **`mediaeater.pyw`**.
    MediaEater s'ouvre et s'ajoute tout seul au clic droit de Windows. Les modules nécessaires (Pillow, ffmpeg) s'installent automatiquement au premier lancement : une petite fenêtre l'indique, et un message explique quoi faire si l'installation échoue.
 
-Ensuite, faites un clic droit sur une vidéo ou une photo → **Ouvrir avec → MediaEater**.
+Ensuite, faites un clic droit sur une vidéo, une photo ou un fichier audio → **Ouvrir avec → MediaEater**.
 Vous pouvez aussi **glisser-déposer un fichier** sur la fenêtre de MediaEater pour l'ouvrir à la place du précédent.
 (Le menu classique, via Maj + clic droit, propose aussi « Éditer avec MediaEater ».)
+Au lancement, MediaEater regarde s'il existe une nouvelle version et propose de l'installer en un clic (désactivable dans le menu ⋯).
 
 > Si vous déplacez le dossier, rouvrez `mediaeater.pyw` une fois pour mettre à jour le clic droit.
 > Pour le retirer : menu **⋯ → Retirer MediaEater du clic droit Windows**. Il ne revient plus tout seul ; pour le remettre : menu **⋯ → Ajouter MediaEater au clic droit Windows**.
@@ -55,6 +58,8 @@ Vous pouvez aussi **glisser-déposer un fichier** sur la fenêtre de MediaEater 
    Vous pouvez aussi vous placer au bon endroit et appuyer sur **I** (début) ou **O** (fin).
 3. Appuyez sur **Espace** pour relire la sélection.
 4. Enregistrez (voir § 6).
+
+**Fichier audio** : c'est pareil. MediaEater affiche la forme d'onde du son à la place de l'image, et **Espace** fait écouter la sélection (le son est préparé quelques secondes à l'ouverture). Rogner, pivoter et compresser ne concernent que les images et les vidéos.
 
 ### 3. Rogner une vidéo ou une photo
 
@@ -95,14 +100,15 @@ Repère en H.264 sous 20 Mo, en restant lisible et fluide (720p60) : environ **1
 - **Coupe précise** (menu ⋯) : à l'image près, plus lente. Elle s'active automatiquement dès que vous rognez.
 - Les photos gardent leur format (JPEG qualité 95, EXIF conservé). Les GIF, WebP et PNG animés restent animés.
 - Les sous-titres sont conservés quand le format du fichier ne change pas.
+- Les fichiers audio gardent leur format, leur qualité, leurs informations (titre, artiste…) et leur pochette. Seuls les FLAC (sans perte) et les OGG Vorbis (haute qualité) sont ré-encodés, pour une coupe exacte.
 
 ### 7. Raccourcis
 
 | Touche | Action |
 |---|---|
-| Espace | Lecture / pause (dans la sélection) |
+| Espace | Lecture / pause (dans la sélection, avec le son pour un fichier audio) |
 | ← / → | −1 s / +1 s (Maj : image par image, Ctrl : 10 s) |
-| Début / Fin | Aller au début / à la fin de la vidéo |
+| Début / Fin | Aller au début / à la fin de la vidéo ou du son |
 | I / O | Début / fin de la sélection |
 | R (ou C) | Rogner (cadre libre) |
 | B | Rogner les bandes noires |
@@ -123,9 +129,10 @@ Repère en H.264 sous 20 Mo, en restant lisible et fluide (720p60) : environ **1
 2. Double-click **`mediaeater.pyw`**.
    MediaEater opens and adds itself to the Windows right-click menu. Required modules (Pillow, ffmpeg) are installed automatically on first launch: a small window shows it, and a message explains what to do if it fails.
 
-From then on, right-click a video or photo → **Open with → MediaEater**.
+From then on, right-click a video, photo or audio file → **Open with → MediaEater**.
 You can also **drag and drop a file** onto the MediaEater window to open it in place of the current one.
 (The classic menu, Shift + right-click, also offers "Éditer avec MediaEater".)
+On launch, MediaEater checks for a new version and offers to install it in one click (can be turned off in the ⋯ menu).
 
 > If you move the folder, open `mediaeater.pyw` once to refresh the right-click entry.
 > To remove it: **⋯ menu → Retirer MediaEater du clic droit Windows**. It no longer comes back by itself; to add it again: **⋯ menu → Ajouter MediaEater au clic droit Windows**.
@@ -139,6 +146,8 @@ You can also **drag and drop a file** onto the MediaEater window to open it in p
    You can also move to the right spot and press **I** (in) or **O** (out).
 3. Press **Space** to preview the selection.
 4. Save (see § 6).
+
+**Audio file**: same steps. MediaEater shows the waveform instead of a picture, and **Space** plays the selection with sound (the sound takes a few seconds to get ready when the file opens). Crop, rotate and compress only apply to pictures and videos.
 
 ### 3. Crop a video or photo
 
@@ -179,14 +188,15 @@ Rule of thumb in H.264 under 20 MB while staying sharp and smooth (720p60): abou
 - **Precise cut** (⋯ menu): frame-accurate, slower. It turns on automatically as soon as you crop.
 - Photos keep their format (JPEG quality 95, EXIF kept). Animated GIF, WebP and PNG stay animated.
 - Subtitles are kept when the file format does not change.
+- Audio files keep their format, quality, tags (title, artist…) and cover art. Only FLAC (lossless) and OGG Vorbis (high quality) are re-encoded, for an exact cut.
 
 ### 7. Shortcuts
 
 | Key | Action |
 |---|---|
-| Space | Play / pause (within the selection) |
+| Space | Play / pause (within the selection, with sound for an audio file) |
 | ← / → | −1 s / +1 s (Shift: frame by frame, Ctrl: 10 s) |
-| Home / End | Go to the start / end of the video |
+| Home / End | Go to the start / end of the video or sound |
 | I / O | Selection start / end |
 | R (or C) | Crop (free frame) |
 | B | Crop black bars |
@@ -226,8 +236,10 @@ Sans le dépôt git, la même chose est disponible en archive `.zip` sur [mediae
 | Interface · UI | Tkinter (bibliothèque standard), suit le thème clair/sombre et la couleur d'accent de Windows · follows the Windows light/dark theme and accent colour |
 | Images · Pictures | Pillow (lecture, rognage, rotation, GIF/WebP/PNG animés, EXIF conservé) |
 | Vidéo · Video | ffmpeg fourni par le paquet PyPI `imageio-ffmpeg` (aucun téléchargement depuis un autre site) · shipped by the `imageio-ffmpeg` PyPI package |
+| Mises à jour · Updates | Au lancement, lecture de `mediaeater.pyw` sur la branche `main` de GitHub ; si son `APP_VERSION` est plus récent, MediaEater propose de remplacer le script puis redémarre. Seule connexion de l'appli (adresse IP vue par GitHub), désactivable dans le menu ⋯. Dans un dossier git, il conseille `git pull` à la place. **Pensez à augmenter `APP_VERSION` à chaque changement publié.** · On launch, reads `mediaeater.pyw` from `main` on GitHub and offers to update when its `APP_VERSION` is newer; can be turned off in the ⋯ menu |
+| Audio | ffmpeg pour la forme d'onde et la coupe ; écoute par le lecteur intégré de Windows (MCI) à partir d'une copie WAV temporaire, effacée à la fermeture · ffmpeg for the waveform and the cut; playback through the built-in Windows player (MCI) from a temporary WAV copy |
 | Compression | Calcul du débit à partir de la taille cible, choix automatique de la résolution et des images par seconde (`plan_compress`) · bitrate computed from the target size |
-| Clic droit · Right-click | Clés sous `HKEY_CURRENT_USER\Software\Classes` uniquement : « Ouvrir avec », menu classique (Maj + clic droit) pour les types vidéo et image · per-user registry keys only, no admin rights |
+| Clic droit · Right-click | Clés sous `HKEY_CURRENT_USER\Software\Classes` uniquement : « Ouvrir avec », menu classique (Maj + clic droit) pour les types vidéo, image et audio · per-user registry keys only, no admin rights |
 | Lanceur · Launcher | `MediaEater.exe`, compilé sur place avec `csc.exe` (.NET Framework de Windows) pour afficher un nom et une icône propres ; sans lui, la commande appelle directement `pythonw.exe` · built on the spot with `csc.exe` for a proper name and icon |
 | Désinstallation · Uninstall | Menu **⋯ → Retirer MediaEater du clic droit Windows** supprime toutes ces clés, puis on peut effacer le dossier · removes all those keys, then just delete the folder |
 
