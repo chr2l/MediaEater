@@ -22,6 +22,7 @@ Petit éditeur rapide pour vidéos, photos et fichiers audio, intégré au clic 
 - **Couper un fichier audio** (MP3, WAV, FLAC, M4A, OGG, Opus, WMA…) : forme d'onde, écoute de la sélection, coupe sans perte de qualité.
 - Un seul fichier Python, **aucune installation manuelle** : les modules s'installent au premier lancement, ffmpeg est fourni par `imageio-ffmpeg`.
 - Ne modifie que le registre de l'utilisateur (pas besoin d'être administrateur), et se retire en un clic.
+- **Mises à jour** : au lancement, MediaEater regarde s'il existe une nouvelle version et propose de l'installer en un clic (désactivable dans le menu ⋯).
 
 ### Sommaire · Contents
 
@@ -45,6 +46,7 @@ Petit éditeur rapide pour vidéos, photos et fichiers audio, intégré au clic 
 Ensuite, faites un clic droit sur une vidéo, une photo ou un fichier audio → **Ouvrir avec → MediaEater**.
 Vous pouvez aussi **glisser-déposer un fichier** sur la fenêtre de MediaEater pour l'ouvrir à la place du précédent.
 (Le menu classique, via Maj + clic droit, propose aussi « Éditer avec MediaEater ».)
+Au lancement, MediaEater regarde s'il existe une nouvelle version et propose de l'installer en un clic (désactivable dans le menu ⋯).
 
 > Si vous déplacez le dossier, rouvrez `mediaeater.pyw` une fois pour mettre à jour le clic droit.
 > Pour le retirer : menu **⋯ → Retirer MediaEater du clic droit Windows**. Il ne revient plus tout seul ; pour le remettre : menu **⋯ → Ajouter MediaEater au clic droit Windows**.
@@ -130,6 +132,7 @@ Repère en H.264 sous 20 Mo, en restant lisible et fluide (720p60) : environ **1
 From then on, right-click a video, photo or audio file → **Open with → MediaEater**.
 You can also **drag and drop a file** onto the MediaEater window to open it in place of the current one.
 (The classic menu, Shift + right-click, also offers "Éditer avec MediaEater".)
+On launch, MediaEater checks for a new version and offers to install it in one click (can be turned off in the ⋯ menu).
 
 > If you move the folder, open `mediaeater.pyw` once to refresh the right-click entry.
 > To remove it: **⋯ menu → Retirer MediaEater du clic droit Windows**. It no longer comes back by itself; to add it again: **⋯ menu → Ajouter MediaEater au clic droit Windows**.
@@ -233,6 +236,7 @@ Sans le dépôt git, la même chose est disponible en archive `.zip` sur [mediae
 | Interface · UI | Tkinter (bibliothèque standard), suit le thème clair/sombre et la couleur d'accent de Windows · follows the Windows light/dark theme and accent colour |
 | Images · Pictures | Pillow (lecture, rognage, rotation, GIF/WebP/PNG animés, EXIF conservé) |
 | Vidéo · Video | ffmpeg fourni par le paquet PyPI `imageio-ffmpeg` (aucun téléchargement depuis un autre site) · shipped by the `imageio-ffmpeg` PyPI package |
+| Mises à jour · Updates | Au lancement, lecture de `mediaeater.pyw` sur la branche `main` de GitHub ; si son `APP_VERSION` est plus récent, MediaEater propose de remplacer le script puis redémarre. Seule connexion de l'appli (adresse IP vue par GitHub), désactivable dans le menu ⋯. Dans un dossier git, il conseille `git pull` à la place. **Pensez à augmenter `APP_VERSION` à chaque changement publié.** · On launch, reads `mediaeater.pyw` from `main` on GitHub and offers to update when its `APP_VERSION` is newer; can be turned off in the ⋯ menu |
 | Audio | ffmpeg pour la forme d'onde et la coupe ; écoute par le lecteur intégré de Windows (MCI) à partir d'une copie WAV temporaire, effacée à la fermeture · ffmpeg for the waveform and the cut; playback through the built-in Windows player (MCI) from a temporary WAV copy |
 | Compression | Calcul du débit à partir de la taille cible, choix automatique de la résolution et des images par seconde (`plan_compress`) · bitrate computed from the target size |
 | Clic droit · Right-click | Clés sous `HKEY_CURRENT_USER\Software\Classes` uniquement : « Ouvrir avec », menu classique (Maj + clic droit) pour les types vidéo, image et audio · per-user registry keys only, no admin rights |

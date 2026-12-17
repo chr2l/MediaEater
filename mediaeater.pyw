@@ -14,6 +14,8 @@ Raccourcis :
   Ctrl+S            enregistrer une copie           Ctrl+Maj+S : remplacer l'original
   Ctrl+E            compresser pour envoyer (vidéo)
   Ctrl+O            ouvrir
+Mises à jour : au lancement, MediaEater regarde s'il existe une nouvelle version sur GitHub
+et propose de l'installer (désactivable dans le menu ⋯).
 """
 import os
 import re
@@ -26,6 +28,7 @@ import time
 import queue
 import threading
 import subprocess
+import urllib.request
 import tkinter as tk
 import tkinter.font as tkfont
 from tkinter import filedialog, messagebox
@@ -94,6 +97,8 @@ except ImportError:
 FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
 NOWIN = 0x08000000 if os.name == "nt" else 0  # CREATE_NO_WINDOW
 APP_NAME = "MediaEater"
+APP_VERSION = "1.1.0"  # à augmenter à chaque changement publié sur main : c'est ce que voit la mise à jour
+UPDATE_URL = "https://raw.githubusercontent.com/chr2l/MediaEater/main/mediaeater.pyw"
 IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff", ".gif"}
 VIDEO_EXT = {".mp4", ".mkv", ".mov", ".avi", ".wmv", ".webm", ".m4v", ".mpg", ".mpeg",
              ".ts", ".mts", ".m2ts", ".flv", ".3gp"}
@@ -436,6 +441,25 @@ def shell_opted_out():
         return False
 
 
+def pref_get(name, default=""):
+    """Réglage de MediaEater (HKCU\\Software\\MediaEater) ; hors Windows, valeur par défaut."""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\MediaEater") as k:
+            return winreg.QueryValueEx(k, name)[0]
+    except (OSError, ImportError):
+        return default
+
+
+def pref_set(name, value):
+    try:
+        import winreg
+        with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, r"Software\MediaEater", 0, winreg.KEY_SET_VALUE) as k:
+            winreg.SetValueEx(k, name, 0, winreg.REG_SZ, value)
+    except (OSError, ImportError):
+        pass
+
+
 def set_shell_opt_out(v):
     import winreg
     with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, r"Software\MediaEater", 0, winreg.KEY_SET_VALUE) as k:
@@ -755,6 +779,54 @@ def copy_name(path, ext):
     return out
 
 
+# ----------------------------------------------------------------- mises à jour
+def version_tuple(v):
+    return tuple(int(x) for x in re.findall(r"\d+", v)[:3])
+
+
+def fetch_latest(timeout=8):
+    """Lit la dernière version publiée (le script sur la branche main du dépôt GitHub).
+    Renvoie (version, contenu) ; le contenu est vérifié avant d'être proposé."""
+    req = urllib.request.Request(UPDATE_URL, headers={"User-Agent": f"MediaEater/{APP_VERSION}",
+                                                      "Cache-Control": "no-cache"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        data = r.read(5_000_000)
+    text = data.decode("utf-8")
+    m = re.search(r'^APP_VERSION = "(\d+(?:\.\d+)*)"', text, re.M)
+    if not m or "class App" not in text:
+        raise ValueError("la version publiée est illisible")
+    compile(text, "mediaeater.pyw", "exec")  # fichier complet et valide
+    return m.group(1), data
+
+
+def is_git_checkout():
+    return os.path.isdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".git"))
+
+
+def install_update(data):
+    """Remplace mediaeater.pyw par la nouvelle version (écriture à côté puis échange)."""
+    script = os.path.abspath(__file__)
+    tmp = script + ".maj"
+    with open(tmp, "wb") as f:
+        f.write(data)
+    try:
+        replace_file(tmp, script)
+    except Exception:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def relaunch(path=None):
+    """Relance MediaEater (nouvelle version), avec le fichier ouvert s'il y en a un."""
+    pyw = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
+    if not os.path.exists(pyw):
+        pyw = sys.executable
+    subprocess.Popen([pyw, os.path.abspath(__file__)] + ([path] if path else []))
+
+
 # ----------------------------------------------------------------- application
 class App:
     MARGIN = 28
@@ -794,6 +866,9 @@ class App:
         self._pending_play = None  # lecture demandée avant que le son soit prêt
         self._load_id = 0
         self.tk_wave = None
+        self.update_avail = None  # (version, contenu) d'une nouvelle version trouvée
+        self.checking = False
+        self.auto_update = tk.BooleanVar(value=pref_get("SansMaj", "0") != "1")
         atexit.register(self._drop_wav)
 
         root.title(APP_NAME)
@@ -964,7 +1039,16 @@ class App:
         if not self._is_audio():
             m.add_checkbutton(label="Coupe vidéo précise (ré-encodage, plus lent)", variable=self.precise)
             m.add_separator()
-        m.add_command(label="Raccourcis clavier", command=lambda: messagebox.showinfo(APP_NAME, __doc__.split("Raccourcis :")[1]))
+        m.add_command(label="Raccourcis clavier", command=lambda: messagebox.showinfo(
+            APP_NAME, __doc__.split("Raccourcis :")[1].split("Mises à jour :")[0]))
+        m.add_separator()
+        if self.update_avail:
+            m.add_command(label=f"Mettre à jour vers la version {self.update_avail[0]}", command=self.apply_update)
+        else:
+            m.add_command(label=f"Rechercher les mises à jour  (version {APP_VERSION})",
+                          command=lambda: self.check_updates(auto=False))
+        m.add_checkbutton(label="Vérifier les mises à jour au lancement", variable=self.auto_update,
+                          command=lambda: pref_set("SansMaj", "0" if self.auto_update.get() else "1"))
         m.add_separator()
         if os.name == "nt":
             if shell_installed():
@@ -985,6 +1069,76 @@ class App:
         else:
             self.load(ok[0])
             self.root.lift()
+
+    # ------------------------------------------------------------ mises à jour
+    def check_updates(self, auto=True):
+        """Cherche une nouvelle version en arrière-plan (auto : au lancement, en silence si rien)."""
+        if self.checking:
+            return
+        self.checking = True
+        if not auto:
+            self.show_toast("Recherche des mises à jour…", icon=IC_INFO, ms=0)
+
+        def work():
+            try:
+                self.q.put(("update", fetch_latest(), None, auto))
+            except Exception as ex:
+                self.q.put(("update", None, str(ex), auto))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _update_checked(self, found, err, auto):
+        self.checking = False
+        if not found:
+            if not auto:
+                self.show_toast(f"Impossible de vérifier les mises à jour : {err}", icon=IC_WARN, ms=7000)
+            return
+        ver, data = found
+        if version_tuple(ver) <= version_tuple(APP_VERSION):
+            if not auto:
+                self.show_toast(f"MediaEater est à jour (version {APP_VERSION})", ms=4000)
+            return
+        self.update_avail = (ver, data)
+        if auto and pref_get("MajIgnoree") == ver:
+            return  # déjà refusée : reste proposée dans le menu ⋯
+        if self.exporting:
+            self.show_toast(f"Nouvelle version {ver} disponible", icon=IC_INFO, ms=10000,
+                            action=("Mettre à jour", self.apply_update))
+            return
+        if not auto:
+            self.hide_toast()
+        if messagebox.askyesno(APP_NAME, f"Une nouvelle version de MediaEater est disponible : {ver}\n"
+                                         f"(vous avez la version {APP_VERSION}).\n\n"
+                                         "Mettre à jour maintenant ? MediaEater redémarre et rouvre le fichier en cours ; "
+                                         "la sélection et le cadre non enregistrés sont perdus."):
+            self.apply_update()
+        else:
+            pref_set("MajIgnoree", ver)
+            self.show_toast("Mise à jour possible plus tard : menu ⋯", icon=IC_INFO, ms=5000)
+
+    def apply_update(self):
+        if not self.update_avail:
+            return
+        if self.exporting:
+            self.show_toast("Attendez la fin de l'enregistrement en cours", icon=IC_INFO)
+            return
+        ver, data = self.update_avail
+        if is_git_checkout():
+            messagebox.showinfo(APP_NAME, f"Version {ver} disponible.\n\nCe dossier est un dépôt git : "
+                                          "mettez-le à jour avec « git pull », puis relancez MediaEater.")
+            return
+        self.stop()
+        try:
+            install_update(data)
+        except Exception as ex:
+            messagebox.showerror(APP_NAME, f"La mise à jour a échoué (l'ancienne version est gardée) :\n{ex}")
+            return
+        try:
+            relaunch(self.path)
+        except Exception as ex:
+            messagebox.showinfo(APP_NAME, f"MediaEater est passé à la version {ver}.\n"
+                                          f"Relancez-le pour l'utiliser.\n\n({ex})")
+        self.root.destroy()
 
     def _uninstall(self):
         if messagebox.askyesno(APP_NAME, "Retirer MediaEater du clic droit de Windows ?\n\n"
@@ -1545,6 +1699,8 @@ class App:
                     self._wave_ready(img, t)
                 elif kind == "wav":
                     self._wav_ready(img, src)
+                elif kind == "update":
+                    self._update_checked(img, t, src)
                 elif kind == "drop":
                     self.on_drop(img)
         except queue.Empty:
@@ -2487,6 +2643,8 @@ def main():
         except Exception:
             pass
     app = App(root, sys.argv[1] if len(sys.argv) > 1 else None)
+    if app.auto_update.get():
+        root.after(1500, app.check_updates)
     try:
         enable_file_drop(root, app.q)
     except Exception:
