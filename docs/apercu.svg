@@ -1,0 +1,89 @@
+<svg viewBox="0 0 1120 700" role="img" aria-labelledby="apercuTitre" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Inter, sans-serif">
+<style>
+.app-win { fill: #202020; } .app-bar { fill: #2C2C2C; } .app-canvas { fill: #1B1B1B; }
+.app-border { fill: #3D3D3D; } .app-text { fill: #FFFFFF; } .app-sub { fill: #A7A7A7; }
+.app-sel { fill: #383838; } .app-track { fill: #383838; }
+.app-btn { fill: #2C2C2C; stroke: #3D3D3D; }
+.app-accent { fill: #4CC2FF; } .app-on-accent { fill: #000000; } .app-accent-s { stroke: #4CC2FF; }
+@media (prefers-color-scheme: light) {
+.app-win { fill: #F3F3F3; } .app-bar { fill: #FBFBFB; } .app-canvas { fill: #E9E9E9; }
+.app-border { fill: #E1E1E1; } .app-text { fill: #1B1B1B; } .app-sub { fill: #616161; }
+.app-sel { fill: #E8E8E8; } .app-track { fill: #D6D6D6; }
+.app-btn { fill: #FBFBFB; stroke: #E1E1E1; }
+.app-accent { fill: #005FB8; } .app-on-accent { fill: #FFFFFF; } .app-accent-s { stroke: #005FB8; }
+}
+</style>
+  <title id="apercuTitre">Aperçu de MediaEater : une vidéo ouverte, un cadre 4:3 tracé sur l'image, la frise du bas avec le début et la fin de la sélection.</title>
+  <defs>
+    <linearGradient id="ciel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2B1E5A"/><stop offset="0.55" stop-color="#E2456C"/><stop offset="1" stop-color="#FF9A4D"/>
+    </linearGradient>
+    <linearGradient id="frise" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#3A2C6E"/><stop offset="0.3" stop-color="#C23E6A"/><stop offset="0.6" stop-color="#F07A4A"/><stop offset="1" stop-color="#2E4A6E"/>
+    </linearGradient>
+    <clipPath id="image"><rect x="60" y="96" width="760" height="428"/></clipPath>
+  </defs>
+  <rect class="app-win" width="1120" height="700"/>
+  <!-- Barre du haut -->
+  <rect class="app-bar" width="1120" height="52"/>
+  <rect class="app-border" y="52" width="1120" height="1"/>
+  <g font-size="13">
+    <rect class="app-btn" x="14" y="10" width="86" height="32" rx="6"/><text class="app-text" x="57" y="31" text-anchor="middle">Ouvrir</text>
+    <rect class="app-btn" x="108" y="10" width="112" height="32" rx="6"/><text class="app-text" x="164" y="31" text-anchor="middle">Sans le son</text>
+    <rect class="app-btn" x="228" y="10" width="36" height="32" rx="6"/><text class="app-text" x="246" y="31" text-anchor="middle">⋯</text>
+    <rect class="app-btn" x="604" y="10" width="112" height="32" rx="6"/><text class="app-text" x="660" y="31" text-anchor="middle">Compresser</text>
+    <rect class="app-btn" x="724" y="10" width="172" height="32" rx="6"/><text class="app-text" x="810" y="31" text-anchor="middle">Remplacer l'original</text>
+    <rect class="app-accent" x="904" y="10" width="200" height="32" rx="6"/><text class="app-on-accent" x="1004" y="31" text-anchor="middle" font-weight="600">Enregistrer une copie</text>
+  </g>
+  <!-- Image et cadre de rognage -->
+  <rect class="app-canvas" y="53" width="880" height="507"/>
+  <g clip-path="url(#image)">
+    <rect x="60" y="96" width="760" height="428" fill="url(#ciel)"/>
+    <circle cx="520" cy="372" r="58" fill="#FFD08A"/>
+    <path d="M60 430 L180 330 L270 400 L390 300 L520 410 L640 320 L820 440 L820 524 L60 524Z" fill="#3B2350"/>
+    <path d="M60 470 L210 410 L340 460 L470 400 L610 470 L740 420 L820 460 L820 524 L60 524Z" fill="#1E1530"/>
+    <path d="M60 96 H820 V524 H60Z M215 128 V500 H711 V128Z" fill="#000" fill-opacity="0.55" fill-rule="evenodd"/>
+  </g>
+  <rect x="215" y="128" width="496" height="372" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+  <g stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="1">
+    <line x1="380.3" y1="128" x2="380.3" y2="500"/><line x1="545.7" y1="128" x2="545.7" y2="500"/>
+    <line x1="215" y1="252" x2="711" y2="252"/><line x1="215" y1="376" x2="711" y2="376"/>
+  </g>
+  <g fill="#FFFFFF">
+    <rect x="209" y="122" width="14" height="14" rx="3"/><rect x="703" y="122" width="14" height="14" rx="3"/>
+    <rect x="209" y="492" width="14" height="14" rx="3"/><rect x="703" y="492" width="14" height="14" rx="3"/>
+  </g>
+  <rect x="223" y="136" width="128" height="24" rx="6" fill="#1F1F1F"/>
+  <text x="287" y="152.5" text-anchor="middle" font-size="12" fill="#FFFFFF">4:3 · 1440 × 1080</text>
+  <!-- Panneau de droite : formats -->
+  <rect class="app-border" x="880" y="53" width="1" height="507"/>
+  <rect class="app-bar" x="881" y="53" width="239" height="507"/>
+  <text class="app-text" x="900" y="88" font-size="14" font-weight="600">Rogner</text>
+  <g font-size="13">
+    <text class="app-text" x="914" y="128">Aucun</text><text class="app-sub" x="1092" y="128" text-anchor="end" font-size="11">Échap</text>
+    <text class="app-text" x="914" y="166">Libre</text><text class="app-sub" x="1092" y="166" text-anchor="end" font-size="11">1</text>
+    <text class="app-text" x="914" y="204">Original</text><text class="app-sub" x="1092" y="204" text-anchor="end" font-size="11">2</text>
+    <text class="app-text" x="914" y="242">16:9</text><text class="app-sub" x="1092" y="242" text-anchor="end" font-size="11">3</text>
+    <text class="app-text" x="914" y="280">9:16</text><text class="app-sub" x="1092" y="280" text-anchor="end" font-size="11">4</text>
+    <rect class="app-sel" x="892" y="296" width="216" height="34" rx="6"/>
+    <rect class="app-accent" x="894" y="305" width="3" height="16" rx="1.5"/>
+    <text class="app-text" x="914" y="318" font-weight="600">4:3</text><text class="app-sub" x="1092" y="318" text-anchor="end" font-size="11">5</text>
+    <text class="app-text" x="914" y="356">3:4</text><text class="app-sub" x="1092" y="356" text-anchor="end" font-size="11">6</text>
+    <text class="app-text" x="914" y="394">1:1</text><text class="app-sub" x="1092" y="394" text-anchor="end" font-size="11">7</text>
+    <text class="app-text" x="914" y="432">32:9</text><text class="app-sub" x="1092" y="432" text-anchor="end" font-size="11">8</text>
+  </g>
+  <!-- Frise du bas -->
+  <rect class="app-border" y="560" width="1120" height="1"/>
+  <rect class="app-bar" y="561" width="1120" height="139"/>
+  <circle class="app-btn" cx="44" cy="630" r="22"/>
+  <path class="app-text" d="M38 619 L54 630 L38 641Z"/>
+  <rect x="84" y="602" width="820" height="56" rx="6" fill="url(#frise)"/>
+  <rect x="84" y="602" width="170" height="56" fill="#000" fill-opacity="0.55"/>
+  <rect x="694" y="602" width="210" height="56" fill="#000" fill-opacity="0.55"/>
+  <rect x="254" y="600" width="440" height="60" fill="none" class="app-accent-s" stroke-width="2"/>
+  <rect class="app-accent" x="248" y="596" width="10" height="68" rx="3"/>
+  <rect class="app-accent" x="690" y="596" width="10" height="68" rx="3"/>
+  <rect x="402" y="590" width="2" height="80" fill="#FFFFFF"/>
+  <text class="app-text" x="1100" y="626" text-anchor="end" font-size="15">0:12 / 1:04</text>
+  <text class="app-sub" x="1100" y="648" text-anchor="end" font-size="12">Sélection 0:13 → 0:47 · 34 s</text>
+</svg>

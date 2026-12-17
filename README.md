@@ -2,7 +2,34 @@
 
 **FR** · [EN](#english)
 
-Petit éditeur rapide pour vidéos et photos, intégré au clic droit de Windows : **couper**, **rogner**, **compresser**.
+Petit éditeur rapide pour vidéos et photos, intégré au clic droit de Windows : **couper**, **rogner**, **pivoter**, **compresser**.
+
+*A quick video and photo editor built into the Windows right-click menu: trim, crop, rotate, compress.*
+
+<p align="center">
+  <img src="docs/apercu.svg" width="760" alt="Aperçu de MediaEater : une vidéo ouverte, un cadre 4:3 tracé sur l'image, la frise de sélection en bas · MediaEater preview">
+</p>
+
+🌐 Site · Website : [mediaeater.elie.place](https://mediaeater.elie.place) · 📄 Licence : [AGPL-3.0](LICENSE) · 🪟 Windows 10 / 11 · 🐍 Python 3.8+
+
+### En bref
+
+- **Couper** une vidéo au début et à la fin voulus, sans ré-encodage (coupe rapide) ou à l'image près (coupe précise).
+- **Rogner** une vidéo ou une photo avec un cadre libre ou un format prêt à l'emploi (16:9, 9:16, 4:3, 1:1…), avec détection automatique des **bandes noires**.
+- **Pivoter** de 90° à gauche ou à droite.
+- **Compresser** une vidéo sous une taille cible (10, 20, 25, 50 Mo…) pour l'envoyer sur Discord ou WhatsApp, avec découpage en plusieurs fichiers si besoin.
+- **Retirer le son** d'une vidéo (bouton *Sans le son*).
+- Un seul fichier Python, **aucune installation manuelle** : les modules s'installent au premier lancement, ffmpeg est fourni par `imageio-ffmpeg`.
+- Ne modifie que le registre de l'utilisateur (pas besoin d'être administrateur), et se retire en un clic.
+
+### Sommaire · Contents
+
+- [Français](#français) : [installation](#1-installation-une-seule-fois), [couper](#2-couper-une-vidéo), [rogner](#3-rogner-une-vidéo-ou-une-photo), [pivoter](#4-pivoter), [compresser](#5-compresser-pour-envoyer-vidéo), [enregistrer](#6-enregistrer), [raccourcis](#7-raccourcis)
+- [English](#english) : [setup](#1-setup-once), [trim](#2-trim-a-video), [crop](#3-crop-a-video-or-photo), [rotate](#4-rotate), [compress](#5-compress-for-sharing-video), [save](#6-save), [shortcuts](#7-shortcuts)
+- [Lancer depuis le code source · Run from source](#lancer-depuis-le-code-source--run-from-source)
+- [Fonctionnement · How it works](#fonctionnement--how-it-works)
+- [Contenu du dépôt · Repository content](#contenu-du-dépôt--repository-content)
+- [Licence · License](#licence--license)
 
 ---
 
@@ -27,7 +54,7 @@ Vous pouvez aussi **glisser-déposer un fichier** sur la fenêtre de MediaEater 
 2. En bas, faites glisser les **poignées colorées** de la frise pour choisir le début et la fin.
    Vous pouvez aussi vous placer au bon endroit et appuyer sur **I** (début) ou **O** (fin).
 3. Appuyez sur **Espace** pour relire la sélection.
-4. Enregistrez (voir § 5).
+4. Enregistrez (voir § 6).
 
 ### 3. Rogner une vidéo ou une photo
 
@@ -37,12 +64,12 @@ Vous pouvez aussi **glisser-déposer un fichier** sur la fenêtre de MediaEater 
 - La zone grisée sera supprimée. **Aucun** (ou Échap) retire le cadre.
 - **Bandes noires** : MediaEater les détecte à l'ouverture et propose de les rogner (bouton **Bandes noires** ou touche **B**). En réglant le cadre à la main, ses bords s'aimantent aux limites détectées.
 
-### Pivoter
+### 4. Pivoter
 
 - **Pivoter** (Ctrl+R) tourne l'image de 90° à droite, **Ctrl+Maj+R** à gauche. Le cadre de rognage suit.
 - Une vidéo pivotée est ré-encodée à l'enregistrement (comme pour un rognage).
 
-### 4. Compresser pour envoyer (vidéo)
+### 5. Compresser pour envoyer (vidéo)
 
 1. Cliquez sur **Compresser** (Ctrl+E).
 2. Choisissez la **taille maximale** : 10, 20, 25, 50 Mo, ou une valeur libre.
@@ -57,7 +84,7 @@ Vous pouvez aussi **glisser-déposer un fichier** sur la fenêtre de MediaEater 
 La compression porte sur la sélection et le cadre en cours : vous pouvez couper ou rogner d'abord, puis compresser.
 Repère en H.264 sous 20 Mo, en restant lisible et fluide (720p60) : environ **1 min 10 par fichier**.
 
-### 5. Enregistrer
+### 6. Enregistrer
 
 | Bouton | Effet |
 |---|---|
@@ -69,7 +96,7 @@ Repère en H.264 sous 20 Mo, en restant lisible et fluide (720p60) : environ **1
 - Les photos gardent leur format (JPEG qualité 95, EXIF conservé). Les GIF, WebP et PNG animés restent animés.
 - Les sous-titres sont conservés quand le format du fichier ne change pas.
 
-### 6. Raccourcis
+### 7. Raccourcis
 
 | Touche | Action |
 |---|---|
@@ -111,7 +138,7 @@ You can also **drag and drop a file** onto the MediaEater window to open it in p
 2. Drag the **coloured handles** on the bottom timeline to set the start and end.
    You can also move to the right spot and press **I** (in) or **O** (out).
 3. Press **Space** to preview the selection.
-4. Save (see § 5).
+4. Save (see § 6).
 
 ### 3. Crop a video or photo
 
@@ -121,12 +148,12 @@ You can also **drag and drop a file** onto the MediaEater window to open it in p
 - The greyed-out area will be removed. **Aucun** (or Esc) removes the frame.
 - **Black bars**: MediaEater detects them on opening and offers to crop them (**Bandes noires** button or **B** key). When you adjust the frame by hand, its edges snap to the detected limits.
 
-### Rotate
+### 4. Rotate
 
 - **Pivoter** (Ctrl+R) turns the picture 90° right, **Ctrl+Shift+R** left. The crop frame follows.
 - A rotated video is re-encoded when saved (as with a crop).
 
-### 4. Compress for sharing (video)
+### 5. Compress for sharing (video)
 
 1. Click **Compresser** (Ctrl+E).
 2. Pick the **maximum size**: 10, 20, 25, 50 MB, or a custom value.
@@ -141,7 +168,7 @@ You can also **drag and drop a file** onto the MediaEater window to open it in p
 Compression applies to the current selection and crop, so you can trim or crop first, then compress.
 Rule of thumb in H.264 under 20 MB while staying sharp and smooth (720p60): about **1 min 10 per file**.
 
-### 5. Save
+### 6. Save
 
 | Button | Effect |
 |---|---|
@@ -153,7 +180,7 @@ Rule of thumb in H.264 under 20 MB while staying sharp and smooth (720p60): abou
 - Photos keep their format (JPEG quality 95, EXIF kept). Animated GIF, WebP and PNG stay animated.
 - Subtitles are kept when the file format does not change.
 
-### 6. Shortcuts
+### 7. Shortcuts
 
 | Key | Action |
 |---|---|
@@ -172,14 +199,60 @@ Rule of thumb in H.264 under 20 MB while staying sharp and smooth (720p60): abou
 
 ---
 
+## Lancer depuis le code source · Run from source
+
+Le double-clic sur `mediaeater.pyw` suffit. Pour installer les dépendances à la main ou lancer depuis un terminal :
+
+*Double-clicking `mediaeater.pyw` is enough. To install dependencies by hand or run from a terminal:*
+
+```bat
+git clone https://github.com/chr2l/MediaEater.git
+cd MediaEater
+py -m pip install -r requirements.txt
+:: fenêtre vide · empty window
+pyw mediaeater.pyw
+:: ou directement avec un fichier · or straight with a file
+pyw mediaeater.pyw "C:\chemin\vers\video.mp4"
+```
+
+Sans le dépôt git, la même chose est disponible en archive `.zip` sur [mediaeater.elie.place](https://mediaeater.elie.place) (code source compris, sans `MediaEater.exe`).
+
+*Without git, the same files are available as a `.zip` on [mediaeater.elie.place](https://mediaeater.elie.place) (source included, without `MediaEater.exe`).*
+
+## Fonctionnement · How it works
+
+| Sujet · Topic | Détail · Details |
+|---|---|
+| Interface · UI | Tkinter (bibliothèque standard), suit le thème clair/sombre et la couleur d'accent de Windows · follows the Windows light/dark theme and accent colour |
+| Images · Pictures | Pillow (lecture, rognage, rotation, GIF/WebP/PNG animés, EXIF conservé) |
+| Vidéo · Video | ffmpeg fourni par le paquet PyPI `imageio-ffmpeg` (aucun téléchargement depuis un autre site) · shipped by the `imageio-ffmpeg` PyPI package |
+| Compression | Calcul du débit à partir de la taille cible, choix automatique de la résolution et des images par seconde (`plan_compress`) · bitrate computed from the target size |
+| Clic droit · Right-click | Clés sous `HKEY_CURRENT_USER\Software\Classes` uniquement : « Ouvrir avec », menu classique (Maj + clic droit) pour les types vidéo et image · per-user registry keys only, no admin rights |
+| Lanceur · Launcher | `MediaEater.exe`, compilé sur place avec `csc.exe` (.NET Framework de Windows) pour afficher un nom et une icône propres ; sans lui, la commande appelle directement `pythonw.exe` · built on the spot with `csc.exe` for a proper name and icon |
+| Désinstallation · Uninstall | Menu **⋯ → Retirer MediaEater du clic droit Windows** supprime toutes ces clés, puis on peut effacer le dossier · removes all those keys, then just delete the folder |
+
 ## Contenu du dépôt · Repository content
 
-| Fichier · File | Rôle · Purpose |
-|---|---|
-| `mediaeater.pyw` | L'application (Python, Tkinter, Pillow, ffmpeg via `imageio-ffmpeg`) · The app |
-| `mediaeater.ico` | Icône, à garder à côté du script · Icon, keep it next to the script |
-| `requirements.txt` | Dépendances, installées toutes seules au 1er lancement · Dependencies, auto-installed on first run |
-| `vitrine/` | Page de présentation publiée sur [mediaeater.elie.place](https://mediaeater.elie.place) (Cloudflare Pages, build : `python3 vitrine/construire.py`) · Showcase page |
+```text
+MediaEater/
+├── mediaeater.pyw        L'application, en un seul fichier · The whole app, one file
+├── mediaeater.ico        Icône, à garder à côté du script · Icon, keep it next to the script
+├── requirements.txt      Dépendances (Pillow, imageio-ffmpeg) · Dependencies
+├── LICENSE               GNU AGPL v3
+├── docs/
+│   └── apercu.svg        Aperçu de l'interface pour ce README · UI preview for this README
+└── vitrine/              Page de présentation · Showcase page (mediaeater.elie.place)
+    ├── construire.py     Construit _site/ et MediaEater.zip · Builds _site/ and the zip
+    ├── index.html        Page d'accueil · Home page
+    ├── legal.html        Mentions légales · Legal notice
+    ├── _headers          En-têtes HTTP Cloudflare Pages · Cloudflare Pages HTTP headers
+    ├── robots.txt, sitemap.xml
+    └── static/           CSS, icônes, polices (Inter, Fraunces, licence OFL) · fonts under OFL
+```
+
+La vitrine est publiée par Cloudflare Pages à chaque mise à jour de `main` (commande de build : `python3 vitrine/construire.py`, dossier de sortie : `_site`). Pour la prévisualiser en local : `python3 vitrine/construire.py` puis `python3 -m http.server -d _site`.
+
+*The showcase is deployed by Cloudflare Pages on every push to `main` (build: `python3 vitrine/construire.py`, output: `_site`). Local preview: run the build, then `python3 -m http.server -d _site`.*
 
 `MediaEater.exe` n'est pas dans le dépôt : c'est un petit lanceur recompilé sur chaque PC au premier lancement (avec le compilateur C# de Windows) pour donner un nom et une icône propres dans le clic droit. Il contient les chemins locaux du PC, il ne faut donc pas le partager.
 
@@ -187,4 +260,4 @@ Rule of thumb in H.264 under 20 MB while staying sharp and smooth (720p60): abou
 
 ## Licence · License
 
-[GNU AGPL v3](LICENSE)
+MediaEater est un logiciel libre sous licence [GNU AGPL v3](LICENSE) · *MediaEater is free software under the [GNU AGPL v3](LICENSE).*
